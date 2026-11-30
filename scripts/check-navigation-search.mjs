@@ -217,12 +217,34 @@ try {
           assert.ok(await page.locator(`#${id}`).evaluate(el => document.activeElement === el));
           if (width <= 992) assert.equal(await page.locator('.page-nav-toggle').getAttribute('aria-expanded'), 'false');
         }
-        assert.equal(await page.locator('#unit-news .news-card').count(), 3);
+        const slug = new URL(path, base).searchParams.get('unit');
+        const unit = units.find(entry => entry.slug === slug);
+        const expected = news.filter(item => item.owner_unit_id === unit.id && ['public', 'both'].includes(item.visibility) && item.status === 'published')
+          .sort((a, b) => String(b.published_at).localeCompare(String(a.published_at))).slice(0, 3);
+        const newsLinks = page.locator('#unit-news .news-card h3 a');
+        assert.deepEqual(await newsLinks.evaluateAll(links => links.map(link => new URL(link.href).searchParams.get('id'))), expected.map(item => item.id));
+        assert.equal(await page.locator('#unit-news .empty-state').count(), expected.length ? 0 : 1);
+        assert.equal(await page.getByRole('link', { name: '瀏覽本單位消息' }).evaluate(link => link.href), new URL(`news.html?unit=${encodeURIComponent(unit.id)}&scope=owner`, base).href);
         assert.ok(await page.locator('.unit-network a').evaluateAll(links => links.every(a => a.target === '_blank')));
       }
     }
     console.log(`PASS ${width}px: ${pages.length} pages, no overflow, sticky header, six unit anchors + active links`);
   }
+  const departmentNews = 'news-femh45-symposium';
+  const departmentNewsLink = `a[href$="news-detail.html?id=${departmentNews}"]`;
+  await page.goto(base + 'news.html?unit=cell-therapy-center&scope=owner');
+  await page.waitForSelector('#news-results .news-card, #news-results .empty-state');
+  assert.equal(await page.locator(departmentNewsLink).count(), 0);
+  await page.goto(base + 'news.html?unit=cell-therapy-center');
+  await page.locator(departmentNewsLink).waitFor();
+  for (const path of ['ai-center/index.html', 'ai-center/news.html']) {
+    await page.goto(base + path);
+    await page.waitForSelector('[data-news-list] .news-card, [data-news-list] .empty-state');
+    assert.equal(await page.locator(departmentNewsLink).count(), 0);
+  }
+  await page.goto(base + 'news.html');
+  await page.locator(departmentNewsLink).waitFor();
+  console.log('PASS unit-owned news and main-site department news');
   await page.goto(base + 'index.html'); await page.waitForSelector('#home-search');
   await page.locator('#home-search').fill('  人工智慧  ');
   await page.locator('#home-search').focus(); await page.keyboard.press('Enter');

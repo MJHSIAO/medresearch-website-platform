@@ -8,7 +8,7 @@
 
 新增選用欄位：`links`（label／href／note／source_url）、`tables`（caption／headers／rows）、`figures`（src／alt／source_url）。`items` 保持字串陣列；複合模組由後端逐欄驗證，避免以第一個區塊的欄位限制所有區塊。圖片原圖在可鍵盤操作的 details 展開，表格只在自身區域橫捲。單位可選 `news_archive: true` 顯示自己公開 expired 消息的歷史列表；`source_note` 說明來源日期限制。
 
-保留既有單位的純文字區塊與最新三則全站消息行為。新增單位的完整檔案、官方來源與限制見 [整合紀錄](biobank-integration.md)。
+共用版型的最新消息區依發布單位顯示最多三則公開消息，沒有消息時顯示提示。「瀏覽本單位消息」會開啟以發布單位篩選的完整列表。新增單位的完整檔案、官方來源與限制見 [整合紀錄](biobank-integration.md)。
 
 ## 適用範圍
 

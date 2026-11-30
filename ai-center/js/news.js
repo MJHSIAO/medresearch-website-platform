@@ -11,7 +11,7 @@
   document.addEventListener("DOMContentLoaded", async () => {
     try {
       const items = await loadNews();
-      renderLists(items);
+      renderLists(items.filter((item) => item.owner_unit_id === UNIT_ID));
       renderDetail(items);
     } catch (error) {
       console.error(error);

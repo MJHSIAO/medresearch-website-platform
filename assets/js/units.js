@@ -68,7 +68,10 @@
     if (unit.site_href) { location.replace(`${root()}/${unit.site_href}`); return; }
 
     const publicPeople = people.filter((person) => person.unit_id === unit.id && ['public', 'both'].includes(person.visibility));
-    const news = D.publicNews(allNews, false).sort((a, b) => String(b.published_at).localeCompare(String(a.published_at))).slice(0, 3);
+    const news = D.publicNews(allNews, false)
+      .filter((item) => item.owner_unit_id === unit.id)
+      .sort((a, b) => String(b.published_at).localeCompare(String(a.published_at)))
+      .slice(0, 3);
     const resources = Array.isArray(unit.resource_links) ? unit.resource_links : [];
     const specialSections = Array.isArray(unit.special_sections) ? unit.special_sections : [];
     const otherUnits = allUnits.filter((entry) => publicUnit(entry) && entry.id !== unit.id);
@@ -110,7 +113,10 @@
 
       <section class="section" id="unit-members"><div class="container"><div class="section-heading"><div><span class="eyebrow">Team</span><h2>單位成員</h2><p>姓名與職稱依原醫研部官網公開頁面整理。</p></div></div><div class="grid grid-2 unit-member-grid">${membersMarkup}</div></div></section>
 
-      <section class="section section-tint" id="unit-news"><div class="container"><div class="section-heading"><div><span class="eyebrow">News</span><h2>${D.escapeHTML(unit.name)}與醫學研究部最新消息</h2><p>顯示全站最新三則公開消息；單位別與歷史消息可由完整列表查閱。</p></div><a href="${root()}/news.html">瀏覽全部消息</a></div><div class="grid grid-3">${news.length ? news.map((item) => window.MedUI.newsCard(item, allUnits)).join('') : '<div class="empty-state"><p>目前沒有可確認的公開消息，請由官方來源查看最新資訊。</p></div>'}</div></div></section>
+      <section class="section section-tint" id="unit-news"><div class="container">
+        <div class="section-heading"><div><span class="eyebrow">News</span><h2>${D.escapeHTML(unit.name)}最新消息</h2></div><a href="${root()}/news.html?unit=${encodeURIComponent(unit.id)}&amp;scope=owner">瀏覽本單位消息</a></div>
+        ${news.length ? `<div class="grid grid-3">${news.map((item) => window.MedUI.newsCard(item, allUnits)).join('')}</div>` : '<div class="empty-state"><p>目前沒有本單位發布的最新消息。</p></div>'}
+      </div></section>
 
       <section class="section" id="unit-contact"><div class="container unit-contact-grid"><div><span class="eyebrow">Contact</span><h2>聯絡${D.escapeHTML(unit.name)}</h2><p>未在原官網公開的聯絡欄位維持「請依官方頁面洽詢」，不以示意資料代替。</p><div class="unit-source-note"><strong>資料查核</strong>${unit.source_note ? `<span>${D.escapeHTML(unit.source_note)}</span>` : ''}<span>原頁面更新：${(unit.source_updated_at ? D.formatDate(unit.source_updated_at) : '原站未標示')}</span><span>本版查核：${D.formatDate(checkedAt)}</span></div></div><div class="contact-panel"><h3>${D.escapeHTML(unit.contact.person)}</h3><dl class="unit-contact-list"><div><dt>電話</dt><dd>${D.escapeHTML(unit.contact.phone)}</dd></div><div><dt>電子郵件</dt><dd>${D.escapeHTML(unit.contact.email)}</dd></div><div><dt>位置</dt><dd>${D.escapeHTML(unit.contact.address)}</dd></div></dl><p><a class="button secondary" href="${D.escapeHTML(unit.source_url)}" target="_blank" rel="noopener">前往單位原官網 ↗</a></p></div></div></section>
 

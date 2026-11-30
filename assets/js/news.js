@@ -21,6 +21,7 @@
     const years = [...new Set(publicItems.map((item) => String(item.published_at).slice(0, 4)).filter(Boolean))];
     year.innerHTML += years.map((value) => `<option value="${value}">${value}</option>`).join('');
     const params = new URLSearchParams(location.search);
+    const ownerOnly = params.get('scope') === 'owner';
     const queryCategory = params.get('category');
     if (queryCategory && categories.includes(queryCategory)) category.value = queryCategory;
     if (units.some(entry => D.publicUnit(entry) && entry.id === params.get('unit'))) unit.value = params.get('unit');
@@ -31,7 +32,8 @@
       const term = keyword.value.trim().toLowerCase();
       const filtered = publicItems.filter((item) => {
         const haystack = `${item.title} ${item.summary} ${item.category}`.toLowerCase();
-        return (!term || haystack.includes(term)) && (!unit.value || item.owner_unit_id === unit.value || item.related_unit_ids?.includes(unit.value)) && (!category.value || item.category === category.value) && (!year.value || String(item.published_at).startsWith(year.value)) && (!status.value || item.status === status.value);
+        const matchesUnit = !unit.value || item.owner_unit_id === unit.value || (!ownerOnly && item.related_unit_ids?.includes(unit.value));
+        return (!term || haystack.includes(term)) && matchesUnit && (!category.value || item.category === category.value) && (!year.value || String(item.published_at).startsWith(year.value)) && (!status.value || item.status === status.value);
       });
       document.getElementById('news-count').textContent = `共 ${filtered.length} 則`;
       list.innerHTML = filtered.slice(0, visibleCount).map((item) => window.MedUI.newsCard(item, units)).join('') || '<div class="empty-state"><h2>沒有符合條件的消息</h2><p>請調整關鍵字或篩選條件。</p></div>';

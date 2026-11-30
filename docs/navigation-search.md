@@ -45,6 +45,8 @@ visibility 必須 public/both；單位 status 必須 active；消息僅 publishe
 
 getUnits/getNews 保留 Demo localStorage 覆寫。此為前端展示篩選，不是資料保密控制；公開 JSON 不得放機密或真實個資。
 
+單位頁的「瀏覽本單位消息」會帶入 `unit` 與 `scope=owner`，依發布單位篩選。主站消息列表的單位篩選預設包含發布及相關單位。
+
 全部使用專案相對路徑；AI 頁尾為 ../search.html。共用 news/unit 採根目錄 HTML + query string，沒有實體 news/units 子資料夾。單位及成員結果另開分頁，新聞結果同頁進入詳細頁。
 
 ## 已知範圍限制
