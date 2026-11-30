@@ -15,7 +15,69 @@
     function timeSort(a,b){return (Date.parse(b.value.updated_at||b.value.published_at)||0)-(Date.parse(a.value.updated_at||a.value.published_at)||0);}
     function newsRows(items){return items.map(entry=>{const item=entry.value;return `<tr><td><div class="title-cell"><span class="document-icon">${icon('file')}</span><div><div class="message-title" title="${e(item.title)}">${e(item.title)}</div><div class="message-category">${e(item.category||'一般公告')} · ${item.visibility==='internal'?'僅院內':'公開消息'}</div></div></div></td><td class="unit-name">${e(unitName(item.owner_unit_id))}</td><td>${badge(item.status)}</td><td class="date-cell">${e(date(item.updated_at||item.published_at))}</td><td>${editButton('news',entries.indexOf(entry))}</td></tr>`;}).join('');}
     function newsTable(items){return table(['消息內容','所屬單位','狀態','更新日期',''],newsRows(items));}
-    function logsHtml(items){return items.length?items.map(item=>{const name=typeof item.actor_name==='string'?item.actor_name.trim():'';const actor=name?`${name}（${item.actor}）`:item.actor;return `<div class="activity-row"><span class="activity-dot"></span><div><p>${e(item.action)} · ${e(item.id)}</p><small>${e(actor)} · ${e(date(item.time,true))}${item.unit?' · '+e(unitName(item.unit)):''}</small></div></div>`;}).join(''):'<p class="empty">目前沒有操作紀錄。</p>';}
+    const auditFields = {
+      name:'名稱',title:'標題',summary:'摘要',short_name:'單位簡稱',short_description:'單位摘要',
+      full_description:'完整介紹',purpose:'宗旨',description:'說明',bio:'簡介',profile:'個人介紹',
+      enabled:'啟用個人介紹',photo_href:'照片',profile_href:'公開介紹連結',department_group:'本部顯示區域',
+      education:'學歷',positions:'現職',experience:'經歷',english_name:'英文姓名／學位',
+      introduction:'完整介紹',research_fields:'研究領域／專長',honors:'榮譽',patents:'專利',
+      achievements:'原合併欄位',legacy_activities:'其他事績',doctor_href:'院方醫師介紹連結',
+      author_names:'作者姓名寫法',links:'相關連結',visibility:'顯示範圍',status:'狀態',
+      content:'本文',category:'分類',attachments:'附件',cover_image:'封面圖片',cover_alt:'封面替代文字',
+      gallery:'圖集',contact:'聯絡資訊',email:'電子郵件',phone:'電話／分機',address:'地址',person:'聯絡人',
+      display_order:'顯示順序',member_order:'成員順序',unit_id:'所屬單位',owner_unit_id:'所屬單位',
+      related_unit_ids:'相關單位',services:'服務項目',goals:'目標',members:'成員',navigation:'導覽',
+      sections:'段落',groups:'資源群組',principles:'精神、宗旨及願景',special_sections:'單位特色區塊',
+      file:'檔案',size:'大小（位元組）',mime:'檔案格式',version:'版本',document_date:'文件日期',
+      published_at:'發布日期',expires_at:'到期日',event_date:'活動日期',featured:'首頁推薦',
+      publications:'論文成果',citation:'引用文字',year:'年份',runs:'文字格式',person_id:'成員編號',
+      text:'公告文字',href:'連結',active:'啟用狀態',role:'角色',units:'授權單位',unit_access:'此單位管理權限',
+      accent:'主色',width:'版面寬度'
+    };
+    function logsHtml(items, expandable=false) {
+      if (!items.length) return '<p class="empty">目前沒有操作紀錄。</p>';
+      return items.map(item=>{
+        const name=typeof item.actor_name==='string'?item.actor_name.trim():'';
+        const actor=name?`${name}（${item.actor}）`:item.actor;
+        const details=item.record_id && item.change_count != null
+          ? `<details class="audit-detail" data-audit-id="${e(item.record_id)}" data-audit-kind="${e(item.kind)}"><summary>查看修改前後 · ${e(item.change_count)} 個欄位</summary><div data-audit-changes></div></details>`
+          : '<details class="audit-detail"><summary>查看修改前後</summary><p>此紀錄沒有保存欄位變更明細。</p></details>';
+        return `<div class="activity-row"><span class="activity-dot" aria-hidden="true"></span><div class="audit-row-content"><p>${e(item.action)} · <strong>${e(item.target_name||item.id)}</strong></p><small>${e(actor)} · ${e(date(item.time,true))}${item.unit?' · '+e(unitName(item.unit)):''}</small>${expandable?details:''}</div></div>`;
+      }).join('');
+    }
+    function auditValue(value, field) {
+      if (value == null) return '—';
+      if (value === '') return '（空白）';
+      if (typeof value === 'boolean') return value?'是':'否';
+      if (field==='visibility') return {public:'公開',internal:'僅院內',both:'院內外'}[value]||value;
+      if (field==='role') return roles[value]||value;
+      if (['unit_id','owner_unit_id'].includes(field)) return unitName(value);
+      if (['units','related_unit_ids'].includes(field) && Array.isArray(value)) return value.map(unitName).join('、')||'（無）';
+      if (Array.isArray(value) && value.every(v=>typeof v==='string')) return value.join('\n')||'（無）';
+      return typeof value==='object'?JSON.stringify(value,null,2):String(value);
+    }
+    function bindAuditDetails() {
+      workspace.querySelectorAll('[data-audit-id]').forEach(detail=>{
+        const body=detail.querySelector('[data-audit-changes]');
+        detail.addEventListener('toggle',async()=>{
+          if (!detail.open || body.dataset.state) return;
+          body.dataset.state='loading';
+          body.innerHTML='<p role="status">正在載入變更內容…</p>';
+          try {
+            const {changes}=await api('manage/audit/'+encodeURIComponent(detail.dataset.auditId));
+            body.innerHTML=changes?.length?changes.map(({path,before,after})=>{
+              const field=path.at(-1);
+              const label=path.map(key=>key==='title'&&detail.dataset.auditKind==='people'?'職稱':Object.hasOwn(auditFields,key)?auditFields[key]:key).join(' › ');
+              return `<section class="audit-field"><h3>${e(label)}</h3><dl><div><dt>修改前</dt><dd tabindex="0">${e(auditValue(before,field))}</dd></div><div><dt>修改後</dt><dd tabindex="0">${e(auditValue(after,field))}</dd></div></dl></section>`;
+            }).join(''):'<p>這次儲存沒有變更內容欄位。</p>';
+            body.dataset.state='loaded';
+          } catch (error) {
+            body.innerHTML=`<p role="alert">${e(error.message)} 關閉再展開可重試。</p>`;
+            delete body.dataset.state;
+          }
+        });
+      });
+    }
     async function overview(serial){
       const [news,logs,stats]=await Promise.all([getContent('news'),api('manage/audit'),Promise.all([loadAnalytics(),api('manage/analytics')]).then(([,data])=>data).catch(()=>null)]);if(serial!==ticket)return;
       entries=news.sort(timeSort);
@@ -92,7 +154,14 @@
         frame('跑馬燈公告','管理全站上方的公告文字；啟用後顯示於前台。','<div id="announcement-manager"></div>');
         await window.MedAnnouncementManager.mount({target:document.getElementById('announcement-manager'),api,message,base,isCurrent:()=>serial===ticket});return;
       }
-      if(id==='audit'){const logs=await api('manage/audit');if(serial===ticket)frame('操作紀錄','依管理範圍查看最近 500 筆操作。姓名以操作當時為準；舊紀錄保留原員編。',`<section class="panel"><div class="panel-heading"><h2>最近操作</h2></div>${logsHtml(logs.items)}</section>`);return;}
+      if(id==='audit'){
+        const logs=await api('manage/audit');
+        if(serial===ticket){
+          frame('操作紀錄','依管理範圍查看最近 500 筆操作。展開紀錄可查看修改前後的欄位內容。',`<section class="panel"><div class="panel-heading"><h2>最近操作</h2></div>${logsHtml(logs.items,true)}</section>`);
+          bindAuditDetails();
+        }
+        return;
+      }
       const result=await getContent(id);if(serial!==ticket)return;entries=result;
       if(id==='documents'){entries.sort(timeSort);showDocuments();}
       else if(id==='news'){entries.sort(timeSort);showNews();}

@@ -134,7 +134,8 @@ def install(app,runtime,store,context,body):
                 item=publication_value(value,identifier,'pub-'+secrets.token_hex(16));item['updated_at']=now();added.append(item)
             state['content']['publications']=items+added
             state['history'].extend({'version':secrets.token_hex(12),'kind':'publications','id':p['id'],'value':copy.deepcopy(p),'time':now()} for p in added)
-            audit(state,actor,'新增論文成果','people',identifier,person['unit_id'])
+            audit(state, actor, '新增論文成果', 'people', identifier, person['unit_id'],
+                  name=person['name'], after={'publications': added})
         return {'added':len(added)}
     @app.api_route('/api/manage/people/{identifier}/publications/{publication_id}',methods=['PUT','DELETE'])
     async def change_publication(identifier:str,publication_id:str,request:Request):
@@ -149,5 +150,6 @@ def install(app,runtime,store,context,body):
                 state['history'].append({'version':secrets.token_hex(12),'kind':'publications','id':publication_id,'value':copy.deepcopy(old),'time':old.get('updated_at',now())})
             if value:state['history'].append({'version':secrets.token_hex(12),'kind':'publications','id':publication_id,'value':copy.deepcopy(value),'time':now()})
             state['content']['publications']=[value if p['id']==publication_id else p for p in items if value is not None or p['id']!=publication_id]
-            audit(state,actor,'刪除論文成果' if value is None else '編輯論文成果','people',identifier,person['unit_id'])
+            audit(state, actor, '刪除論文成果' if value is None else '編輯論文成果',
+                  'people', identifier, person['unit_id'], name=person['name'], before=old, after=value)
         return {'ok':True}

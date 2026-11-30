@@ -99,7 +99,7 @@ def install(app, runtime, store, context, body):
         payload = await body(request)
         with store.transaction() as state:
             actor, _ = context(request, state, write=True)
-            unit_scope(state, actor, unit_id)
+            unit = unit_scope(state, actor, unit_id)
             people = own_people(state, unit_id)
             ids = payload.get('ids')
             if not isinstance(ids, list) or any(not isinstance(i, str) for i in ids) or len(set(ids)) != len(ids) or set(ids) != {p['id'] for p in people}:
@@ -116,7 +116,10 @@ def install(app, runtime, store, context, body):
                     remember(state, person)
             state['content']['people'] = all_people
             sync_members(state, store, unit_id)
-            audit(state, actor, '調整成員順序', 'people', unit_id, unit_id)
+            labels = {p['id']: p['name'] for p in people}
+            audit(state, actor, '調整成員順序', 'people', unit_id, unit_id, name=unit['name'],
+                  before={'member_order': [p['name'] for p in people]},
+                  after={'member_order': [labels[i] for i in ids]})
             return order_result(state, unit_id)
 
     def member_preview(state, actor, identifier):
@@ -163,9 +166,11 @@ def install(app, runtime, store, context, body):
                     state['grants'][identity] = {**grant, 'units': remaining}
                 else:
                     del state['grants'][identity]
-                audit(state, actor, '刪除成員並移除該單位授權', 'grants', identity, person['unit_id'])
+                audit(state, actor, '刪除成員並移除該單位授權', 'grants', identity, person['unit_id'],
+                      name=grant.get('name') or person['name'],
+                      before={'unit_access': True}, after={'unit_access': False})
             sync_members(state, store, person['unit_id'])
-            audit(state, actor, '刪除單位成員', 'people', identifier, person['unit_id'])
+            audit(state, actor, '刪除單位成員', 'people', identifier, person['unit_id'], before=person)
         redirect = None
         if revoke and person.get('account_identity') == actor['identity']:
             redirect = 'admin' if remaining else 'internal'
@@ -221,5 +226,8 @@ def install(app, runtime, store, context, body):
             else:
                 del state['grants'][identity]
             clear_links(state, store, identity, {unit_id} if unit_id else None)
-            audit(state, actor, '移除管理授權', 'grants', identity, unit_id)
+            before = {'unit_access': True} if unit_id else grant
+            after = {'unit_access': False} if unit_id else state['grants'].get(identity)
+            audit(state, actor, '移除管理授權', 'grants', identity, unit_id, name=preview['name'],
+                  before=before, after=after)
         return {'ok': True, 'redirect': 'internal' if identity == actor['identity'] else None}

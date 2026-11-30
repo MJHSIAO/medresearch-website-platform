@@ -51,3 +51,14 @@
 .file-card{display:flex;flex-direction:column;min-width:0}.file-preview{flex:0 0 145px}.file-card-copy{flex:1}.file-card-actions{display:grid;gap:8px;width:100%;margin-top:auto;padding-top:16px}.file-card .file-card-actions>a,.file-card .file-card-actions>button{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:44px;margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--white);color:var(--forest);font:inherit;line-height:1.5;text-align:center;white-space:normal}.file-card .file-card-actions>a:hover,.file-card .file-card-actions>button:hover{background:var(--accent-light)}
 
 .unit-symbol-custom{width:auto;min-width:40px;max-width:120px;height:auto;min-height:40px;padding:8px;overflow-wrap:anywhere}
+.audit-row-content{flex:1;min-width:0;overflow-wrap:anywhere}
+.audit-detail{margin-top:10px}
+.audit-detail summary{cursor:pointer;color:var(--accent);font-weight:600;min-height:36px;padding-block:6px}
+.audit-detail[open]{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--canvas)}
+.audit-field+ .audit-field{border-top:1px solid var(--line);padding-top:14px}
+.audit-field h3{font-size:15px;margin:10px 0 8px}
+.audit-field dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 14px}
+.audit-field dl>div{background:var(--white);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
+.audit-field dt{font-weight:600;color:var(--forest);margin-bottom:4px}
+.audit-field dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto}
+@media(max-width:600px){.audit-field dl{grid-template-columns:minmax(0,1fr)}}

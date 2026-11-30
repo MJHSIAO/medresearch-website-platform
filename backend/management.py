@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse, FileResponse, Response
 from .personnel import ordered_people, sync_members, validate_person, clear_links
 from .documents import active_units, file_usages, imported_files, validate_file_scope
 from .identity import oauth_display_name
+from .audit_detail import audit_changes, audit_name
 
 KINDS = {'units', 'news', 'people', 'pages', 'services', 'site', 'theme', 'documents'}
 MANAGERS = {'unit_admin', 'site_admin', 'system_admin'}
@@ -55,8 +56,12 @@ def visible(item, kind):
     return item.get('visibility', 'public') in {'public', 'both'} and item.get('status', 'active') in {'active', 'published', 'expired'}
 
 
-def audit(state, actor, action, kind, identifier, unit=None):
-    entry = {'time': now(), 'actor': actor['identity'], 'action': action, 'kind': kind, 'id': identifier, 'unit': unit}
+def audit(state, actor, action, kind, identifier, unit=None, *, before=None, after=None, name=''):
+    entry = {'time': now(), 'actor': actor['identity'], 'action': action, 'kind': kind,
+             'id': identifier, 'unit': unit, 'record_id': secrets.token_hex(16),
+             'target_name': name or audit_name(after) or audit_name(before)}
+    if before is not None or after is not None:
+        entry['changes'] = audit_changes(before, after)
     if actor.get('name') and actor['name'].casefold() != actor['identity'].casefold():
         entry['actor_name'] = actor['name']
         entry['actor_name_claim'] = actor['name_claim']
@@ -208,7 +213,8 @@ def install(app, runtime, store):
                 if old['role'] != 'unit_admin' and role == 'unit_admin':
                     removed |= {p.get('unit_id') for p in store.collection(state, 'people')} - set(units)
                 clear_links(state, store, identity, removed)
-            audit(state, actor, '設定授權' if active else '停用授權', 'grants', identity)
+            audit(state, actor, '設定授權' if active else '停用授權', 'grants', identity,
+                  before=old, after=state['grants'][identity])
         return {'ok': True}
 
     @app.get('/api/manage/content/{kind}')
@@ -364,7 +370,8 @@ def install(app, runtime, store):
             state['content'][kind] = [value if i['id'] == identifier else i for i in items] if old else items + [value]
         if kind == 'people':
             sync_members(state, store, value['unit_id'])
-        audit(state, actor, '儲存內容', kind, identifier, owner(kind, value))
+        audit(state, actor, '儲存內容', kind, identifier, owner(kind, value),
+              before=old, after=value, name='共用外觀設定' if kind == 'theme' else '')
         return {'value': value, 'revision': revision(value)}
 
     def announcement_actor(request, state, write=False):
@@ -418,7 +425,9 @@ def install(app, runtime, store):
                     raise HTTPException(422, '公告最多 100 則，請先刪除不需要的內容')
                 state['content']['announcements'] = [value if i['id'] == identifier else i for i in items] if old else [value] + items
             state['history'].append({'version': secrets.token_hex(12), 'kind': 'announcements', 'id': identifier, 'value': copy.deepcopy(value), 'time': now()})
-            audit(state, actor, '刪除公告' if request.method == 'DELETE' else '儲存公告', 'announcements', identifier, 'medresearch')
+            audit(state, actor, '刪除公告' if request.method == 'DELETE' else '儲存公告',
+                  'announcements', identifier, 'medresearch', before=old,
+                  after=None if request.method == 'DELETE' else value)
         return {'value': value, 'revision': revision(value)}
 
     @app.put('/api/manage/content/{kind}/{identifier}')
@@ -440,7 +449,42 @@ def install(app, runtime, store):
     async def logs(request: Request):
         state = store.read()
         actor, _ = context(request, state)
-        return {'items': [a for a in reversed(state['audit']) if actor['role'] in {'site_admin', 'system_admin'} or a['unit'] in actor['units']][:500]}
+        items = []
+        sources = {}
+        for record in reversed(state['audit']):
+            if not audit_visible(actor, record):
+                continue
+            item = {k: v for k, v in record.items() if k != 'changes'}
+            item['change_count'] = len(record['changes']) if 'changes' in record else None
+            kind, identifier = record['kind'], record['id']
+            if not item.get('target_name') and kind in KINDS | {'announcements'}:
+                if kind not in sources:
+                    collection = store.collection(state, kind)
+                    sources[kind] = ({v['id']: v for v in collection} if isinstance(collection, list)
+                                     else {kind: collection})
+                value = sources[kind].get(identifier)
+                if value and allowed(actor, kind, value):
+                    item['target_name'] = audit_name(value)
+            if not item.get('target_name') and kind == 'files':
+                file = state['files'].get(identifier, {})
+                if file.get('unit') == record['unit']:
+                    item['target_name'] = file.get('name', '')
+            items.append(item)
+            if len(items) == 500:
+                break
+        return {'items': items}
+
+    def audit_visible(actor, record):
+        return actor['role'] in {'site_admin', 'system_admin'} or record.get('unit') in actor['units']
+
+    @app.get('/api/manage/audit/{record_id}')
+    async def audit_detail(record_id: str, request: Request):
+        state = store.read()
+        actor, _ = context(request, state)
+        for record in reversed(state['audit']):
+            if record.get('record_id') == record_id and audit_visible(actor, record):
+                return {'changes': record.get('changes')}
+        raise HTTPException(404, '找不到可查看的操作紀錄')
 
     @app.get('/data/{kind}.json')
     async def public_data(kind: str):
@@ -509,7 +553,7 @@ def install(app, runtime, store):
             store.directory.mkdir(parents=True, exist_ok=True)
             (store.directory / identifier).write_bytes(data)
             state['files'][identifier] = {'unit': unit, 'mime': mime, 'name': filename, 'size': len(data), 'uploaded_at': now()}
-            audit(state, actor, '上傳檔案', 'files', identifier, unit)
+            audit(state, actor, '上傳檔案', 'files', identifier, unit, after=state['files'][identifier])
         return {'url': f'media/{identifier}', 'size': len(data)}
 
     @app.get('/api/manage/files')
