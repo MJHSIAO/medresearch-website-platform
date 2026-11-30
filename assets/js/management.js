@@ -11,6 +11,9 @@
   async function api(path, method='GET', data, extraHeaders={}) {
     const binary=data instanceof Blob;
     const response = await fetch(new URL('api/'+path,base), {method,headers:{'Content-Type':binary?data.type:'application/json',...extraHeaders,'X-CSRF-Token':session?.csrf||''},body:data===undefined?undefined:binary?data:JSON.stringify(data)});
+    if (response.status === 413 && binary) {
+      throw Error('檔案太大，請將檔案縮小後再試（上限 5 MB）。');
+    }
     if(!response.headers.get('content-type')?.includes('application/json'))throw Error('伺服器暫時無法使用，請稍後再試。');
     const result=await response.json();
     if(!response.ok)throw Error(typeof result.detail==='string'?result.detail:'操作失敗，請檢查欄位或重新登入。');

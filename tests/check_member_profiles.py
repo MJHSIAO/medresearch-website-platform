@@ -58,7 +58,14 @@ def main():
             assert main.put('/api/manage/content/people/'+identifier,json={**entry,'value':{**entry['value'],'profile':profile}}).status_code==422
         uploaded=foreign.post('/api/manage/files/ai-center',content=b'\x89PNG\r\n\x1a\nfixture',headers={'content-type':'image/png'}).json()['url']
         assert main.put('/api/manage/content/people/'+identifier,json={**entry,'value':{**entry['value'],'profile':{**entry['value']['profile'],'photo_href':uploaded}}}).status_code==403
-        photo=main.post('/api/manage/files/medresearch',content=b'\x89PNG\r\n\x1a\nfixture',headers={'content-type':'image/png'}).json()['url']
+        png_signature=b'\x89PNG\r\n\x1a\n'
+        size_limit=5*1024*1024
+        at_limit=png_signature.ljust(size_limit,b'\0')
+        oversized=main.post('/api/manage/files/medresearch',content=at_limit+b'\0',headers={'content-type':'image/png'})
+        assert oversized.status_code==413,oversized.text
+        upload=main.post('/api/manage/files/medresearch',content=at_limit,headers={'content-type':'image/png'})
+        assert upload.status_code==200 and upload.json()['size']==size_limit,upload.text
+        photo=upload.json()['url']
         assert anon.get('/'+photo).status_code==401
         entry=main.put('/api/manage/content/people/'+identifier,json={**entry,'value':{**entry['value'],'profile':{**entry['value']['profile'],'photo_href':photo}}}).json()
         assert anon.get('/'+photo).status_code==200

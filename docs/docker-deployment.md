@@ -127,6 +127,8 @@ docker compose -p femh-genai-wwservice -f docker-compose.yml \
 
 範例的 `rewrite ... break` 配合變數 `proxy_pass` 將已移除前綴的 URI 與原 query string 轉送；`^~` 讓此路徑優先於其他 regex location。行為依據 [Nginx Proxy 文件](https://nginx.org/en/docs/http/ngx_http_proxy_module.html) 與 [Location 文件](https://nginx.org/en/docs/http/ngx_http_core_module.html)。
 
+`/medresearch/` location 需設定 `client_max_body_size 5m;`，與應用程式的 5 MiB 檔案上限一致。照片上傳直接以檔案作為請求本文。正式站使用自己的 Nginx 模板時，需將設定帶入實際的 location，依上方流程驗證並重新載入。任何前置代理也需允許相同大小。
+
 ## 4. Server 驗證
 
 ```bash
