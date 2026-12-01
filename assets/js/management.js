@@ -17,7 +17,7 @@
     const binary=data instanceof Blob;
     const response = await fetch(new URL('api/'+path,base), {method,headers:{'Content-Type':binary?data.type:'application/json',...extraHeaders,'X-CSRF-Token':session?.csrf||''},body:data===undefined?undefined:binary?data:JSON.stringify(data)});
     if (response.status === 413 && binary) {
-      const error = Error('檔案太大，請將檔案縮小後再試（上限 5 MB）。');
+      const error = Error(window.MedManagementShell.uploadFailure(data,{status:413}));
       error.status = response.status;
       throw error;
     }

@@ -33,10 +33,12 @@ console.log('PASS message form data: Taipei dates, precise timestamp preservatio
 if(!process.argv[2]||!process.argv[3])process.exit(0);
 const {chromium}=await import(pathToFileURL(process.argv[2]).href);
 const css=await readFile('assets/css/management.css','utf8');
+const shell=await readFile('assets/js/management-shell.js','utf8');
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jB1kAAAAASUVORK5CYII=','base64');
 const requests=[];let failSave=false;
 const server=createServer(async(req,res)=>{
   if(req.url==='/assets/js/news-editor.js'){res.setHeader('content-type','text/javascript');res.end(source);return;}
+  if(req.url==='/assets/js/management-shell.js'){res.setHeader('content-type','text/javascript');res.end(shell);return;}
   if(req.url==='/style.css'){res.setHeader('content-type','text/css');res.end(css);return;}
   if(req.url.startsWith('/media/')){res.setHeader('content-type','image/png');res.end(png);return;}
   if(req.url.startsWith('/api/')){
@@ -48,7 +50,7 @@ const server=createServer(async(req,res)=>{
     const data=JSON.parse(body);res.end(JSON.stringify({value:data.value,revision:'saved-revision'}));return;
   }
   res.setHeader('content-type','text/html; charset=utf-8');
-  res.end(`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><main><p id="message" role="status"></p><section id="workspace"></section></main><script src="/assets/js/news-editor.js"></script></html>`);
+  res.end(`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><main><p id="message" role="status"></p><section id="workspace"></section></main><script src="/assets/js/management-shell.js"></script><script src="/assets/js/news-editor.js"></script></html>`);
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const url=`http://127.0.0.1:${server.address().port}/`;
@@ -78,7 +80,19 @@ try{
   await page.locator('[name=title]').fill('Message fixture');await page.locator('[name=summary]').fill('Summary fixture');
   await page.locator('[name=paragraphs]').fill('First paragraph\n\nSecond paragraph');
   await page.locator('[name=category]').selectOption('課程活動');await page.locator('[name=expires_at]').fill('2026-12-01');
-  await page.locator('[name=files]').setInputFiles([{name:'poster.png',mimeType:'image/png',buffer:png},{name:'form.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nFixture')}]);
+  await page.locator('[name=files]').setInputFiles([
+    {name:'poster.png',mimeType:'image/png',buffer:png},
+    {name:'invalid.txt',mimeType:'text/plain',buffer:Buffer.from('Invalid type')},
+    {name:'form.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nFixture')},
+  ]);
+  const uploadNotice=page.getByRole('dialog',{name:'部分檔案上傳失敗'});
+  await uploadNotice.waitFor();
+  assert.match(await uploadNotice.innerText(),/成功 2 個，失敗 1 個/);
+  assert.match(await uploadNotice.innerText(),/invalid\.txt\s+只支援 PNG、JPEG 或 PDF/);
+  assert.ok(await uploadNotice.evaluate(el=>el.getBoundingClientRect().width<=innerWidth));
+  await page.keyboard.press('Escape');
+  await uploadNotice.waitFor({state:'detached'});
+  await page.waitForFunction(()=>document.activeElement?.name==='files');
   await page.waitForFunction(()=>document.querySelectorAll('.news-edit-file').length===2);
   await page.getByRole('button',{name:'用作列表預覽',exact:true}).first().click();
   assert.equal(await page.locator('#cover-description').isVisible(),true);

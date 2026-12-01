@@ -59,7 +59,7 @@ def main():
         uploaded=foreign.post('/api/manage/files/ai-center',content=b'\x89PNG\r\n\x1a\nfixture',headers={'content-type':'image/png'}).json()['url']
         assert main.put('/api/manage/content/people/'+identifier,json={**entry,'value':{**entry['value'],'profile':{**entry['value']['profile'],'photo_href':uploaded}}}).status_code==403
         png_signature=b'\x89PNG\r\n\x1a\n'
-        size_limit=5*1024*1024
+        size_limit=15*1024*1024
         at_limit=png_signature.ljust(size_limit,b'\0')
         oversized=main.post('/api/manage/files/medresearch',content=at_limit+b'\0',headers={'content-type':'image/png'})
         assert oversized.status_code==413,oversized.text

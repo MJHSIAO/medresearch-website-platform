@@ -2,12 +2,11 @@
 (function(){
   'use strict';
   function create({session,base,api,shell,onEdit,onNew,onGrant,onImport,message}){
-    const {esc:e,icon,badge,heading,action,table,date}=window.MedManagementShell;
+    const {esc:e,icon,badge,heading,action,table,date,uploadLimitMB,uploadLimitBytes,
+      uploadFailure,showUploadFailures}=window.MedManagementShell;
     const workspace=document.getElementById('workspace');
     const names={documents:'單位文件與表單',news:'消息與發布',units:'單位資料',people:'單位成員',pages:'一般內容頁',services:'首頁服務',site:'網站資訊與導覽',theme:'共用外觀設定'};
     const roles={unit_admin:'單位管理員',site_admin:'醫研部總管理員',system_admin:'系統管理員'};
-    const maxFileBytes=5*1024*1024;
-    const fileSize=bytes=>`${(bytes/1024/1024).toFixed(2)} MiB（${bytes.toLocaleString('zh-TW')} 位元組）`;
     let ticket=0,current='overview',entries=[],filter='all',query='',grants=[];
     const unitName=shell.unitName;
     const safeUrl=path=>{try{const url=new URL(path,base);return ['http:','https:'].includes(url.protocol)?url.href:'';}catch{return '';}};
@@ -123,7 +122,7 @@
     async function showMedia(serial){
       const data=await api('manage/files');if(serial!==ticket)return;
       const units=[...session.units];if(session.profile.role!=='unit_admin'&&!units.some(u=>u.id==='medresearch'))units.push({id:'medresearch',name:'醫學研究部'});
-      frame('共用檔案庫','查看授權單位的上傳檔案與原始匯入檔案；匯入項目直接沿用原檔案，不會建立重複副本。',`<section class="panel upload-panel"><form id="library-upload"><label>所屬單位<select name="unit">${units.map(u=>`<option value="${e(u.id)}">${e(u.name)}</option>`).join('')}</select></label><label>選擇檔案<input type="file" name="file" accept="image/png,image/jpeg,application/pdf" required></label><button type="submit" class="button primary">${icon('upload')}上傳檔案</button><p class="panel-subtitle">PNG、JPEG 或 PDF，每個檔案最多 5 MB。上傳不會自動建立文件或消息；須由編輯器選用並發布。未被發布內容引用的上傳檔案不會公開。</p></form></section><div class="file-grid">${data.items.map(libraryCard).join('')||'<p class="empty">目前沒有可用檔案。</p>'}</div>`);
+      frame('共用檔案庫','查看授權單位的上傳檔案與原始匯入檔案；匯入項目直接沿用原檔案，不會建立重複副本。',`<section class="panel upload-panel"><form id="library-upload"><label>所屬單位<select name="unit">${units.map(u=>`<option value="${e(u.id)}">${e(u.name)}</option>`).join('')}</select></label><label>選擇檔案<input type="file" name="file" accept="image/png,image/jpeg,application/pdf" required></label><button type="submit" class="button primary">${icon('upload')}上傳檔案</button><p class="panel-subtitle">PNG、JPEG 或 PDF，每個檔案最多 ${uploadLimitMB} MB。上傳不會自動建立文件或消息；須由編輯器選用並發布。未被發布內容引用的上傳檔案不會公開。</p></form></section><div class="file-grid">${data.items.map(libraryCard).join('')||'<p class="empty">目前沒有可用檔案。</p>'}</div>`);
       const form=document.getElementById('library-upload');
       const input=form.elements.file,unitSelect=form.elements.unit,submit=form.querySelector('[type=submit]');
       input.multiple=true;input.required=false;input.setAttribute('aria-describedby','library-upload-help');
@@ -154,7 +153,7 @@
           const file=item.file;item.failed=false;item.status='上傳中…';
           summary.textContent=`正在上傳 ${index+1}／${items.length}：${file.name}`;draw();
           try{
-            if(file.size>maxFileBytes)throw Error(`檔案大小為 ${fileSize(file.size)}，超過每檔 5 MB 上限，請縮小後重新選取。`);
+            if(file.size>uploadLimitBytes)throw Error('檔案超限');
             const mime=file.type||(/\.pdf$/i.test(file.name)?'application/pdf':/\.png$/i.test(file.name)?'image/png':/\.jpe?g$/i.test(file.name)?'image/jpeg':'');
             if(!['image/png','image/jpeg','application/pdf'].includes(mime))throw Error('只支援 PNG、JPEG 或 PDF。');
             const result=await api('manage/files/'+encodeURIComponent(unit),'POST',file,{'Content-Type':mime,'X-File-Name':encodeURIComponent(file.name)});
@@ -162,9 +161,8 @@
             data.items.unshift({url:result.url,size:result.size,name:file.name,mime,unit,source:'uploaded',usages:[]});
           }catch(error){
             item.failed=true;
-            item.status=error.status===413
-              ? `上傳失敗：檔案大小為 ${fileSize(file.size)}，符合每檔 5 MB 上限，但伺服器拒絕接收（HTTP 413）。可能是伺服器上傳限制，請聯繫網站管理員。`
-              : `上傳失敗：${error.message}`;
+            item.reason=uploadFailure(file,error);
+            item.status=`上傳失敗：${item.reason}`;
           }
           if(serial!==ticket)break;
           draw();
@@ -175,9 +173,12 @@
         input.disabled=false;unitSelect.disabled=false;submit.disabled=false;form.setAttribute('aria-busy','false');
         // Keep the original unit fixed while failed files are waiting for a retry.
         unitSelect.disabled=batch.some(item=>item.failed);
-        summary.textContent=`上傳完成：成功 ${batch.filter(item=>item.done).length} 個，失敗 ${batch.filter(item=>item.failed).length} 個。`;
+        const succeeded=batch.filter(item=>item.done).length;
+        const failures=batch.filter(item=>item.failed).map(item=>({name:item.file.name,reason:item.reason}));
+        summary.textContent=`上傳完成：成功 ${succeeded} 個，失敗 ${failures.length} 個。`;
         submit.disabled=batch.every(item=>item.done||item.failed);
         input.value='';draw();
+        showUploadFailures({succeeded,failures,returnFocus:retry});
       }
       form.onsubmit=event=>{event.preventDefault();if(!batch.length){summary.textContent='請先選擇檔案。';input.focus();return;}void uploadBatch(batch.filter(item=>!item.done&&!item.failed));};
       retry.onclick=()=>{void uploadBatch(batch.filter(item=>item.failed));};

@@ -11,6 +11,36 @@
     plus:'M12 5v14M5 12h14',arrow:'M5 12h14M14 7l5 5-5 5',menu:'M4 6h16M4 12h16M4 18h16',search:'M21 21l-5-5M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14',
     upload:'M12 16V3M7 8l5-5 5 5M4 16v5h16v-5',clock:'M12 8v4l3 2M22 12a10 10 0 1 0-20 0 10 10 0 0 0 20 0'};
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const uploadLimitMB = 15;
+  const uploadLimitBytes = uploadLimitMB * 1024 * 1024;
+  const fileSize = bytes => `${(bytes / 1024 / 1024).toFixed(2)} MiB（${bytes.toLocaleString('zh-TW')} 位元組）`;
+  function uploadFailure(file, error) {
+    if (file.size > uploadLimitBytes) {
+      return `檔案大小為 ${fileSize(file.size)}，超過每檔 ${uploadLimitMB} MB 上限，請縮小後重新選取。`;
+    }
+    if (error.status === 413) {
+      return `檔案大小為 ${fileSize(file.size)}，符合每檔 ${uploadLimitMB} MB 上限，但伺服器拒絕接收（HTTP 413）。可能是伺服器上傳限制，請聯繫網站管理員。`;
+    }
+    return error.message || '無法上傳，請稍後再試。';
+  }
+  function showUploadFailures({succeeded, failures, returnFocus}) {
+    if (!failures.length) return;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'personnel-dialog';
+    dialog.setAttribute('aria-labelledby', 'upload-failure-title');
+    dialog.innerHTML = `<h2 id="upload-failure-title">部分檔案上傳失敗</h2>
+      <p>成功 ${succeeded} 個，失敗 ${failures.length} 個。</p>
+      <ul class="upload-results">${failures.map(({name, reason}) => `<li><strong>${esc(name)}</strong><span>${esc(reason)}</span></li>`).join('')}</ul>
+      <div class="actions"><button type="button" class="button primary" autofocus>關閉</button></div>`;
+    if (!succeeded) dialog.querySelector('h2').textContent = '檔案上傳失敗';
+    dialog.querySelector('button').onclick = () => dialog.close();
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      if (returnFocus?.isConnected) returnFocus.focus();
+    }, {once:true});
+    document.body.append(dialog);
+    dialog.showModal();
+  }
   const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]||paths.file}"></path></svg>`;
   const labels={draft:'草稿',published:'已發布',expired:'過期',archived:'已下架',pending_review:'待確認',active:'使用中',inactive:'停用'};
   function badge(value){return `<span class="status-badge ${esc(value)}">${esc(labels[value]||value||'—')}</span>`;}
@@ -55,5 +85,6 @@
       frame(title,description,html,actions=''){document.getElementById('workspace').innerHTML=heading(title,description,actions)+html;}
     };
   }
-  window.MedManagementShell={esc,icon,badge,heading,action,table,date,create};
+  window.MedManagementShell={esc,icon,badge,heading,action,table,date,create,
+    uploadLimitMB,uploadLimitBytes,uploadFailure,showUploadFailures};
 })();

@@ -17,6 +17,8 @@ from .store import SUPERVISED_FIELDS
 KINDS = {'units', 'news', 'people', 'pages', 'services', 'site', 'theme', 'documents', 'supervised'}
 MANAGERS = {'unit_admin', 'site_admin', 'system_admin'}
 LABELS = {'internal_user': '一般院內人員', 'unit_admin': '單位管理員', 'site_admin': '醫研部總管理員', 'system_admin': '系統管理員'}
+UPLOAD_LIMIT_MB = 15
+UPLOAD_LIMIT_BYTES = UPLOAD_LIMIT_MB * 1024 * 1024
 
 
 def now():
@@ -593,8 +595,8 @@ def install(app, runtime, store):
         data = bytearray()
         async for chunk in request.stream():
             data.extend(chunk)
-            if len(data) > 5 * 1024 * 1024:
-                raise HTTPException(413, '檔案上限為 5 MB')
+            if len(data) > UPLOAD_LIMIT_BYTES:
+                raise HTTPException(413, f'檔案上限為 {UPLOAD_LIMIT_MB} MB')
         mime = request.headers.get('content-type', '')
         signatures = {'image/png': (b'\x89PNG\r\n\x1a\n', '.png'), 'image/jpeg': (b'\xff\xd8\xff', '.jpg'), 'application/pdf': (b'%PDF-', '.pdf')}
         if mime not in signatures or not data.startswith(signatures[mime][0]):

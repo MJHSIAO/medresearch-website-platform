@@ -35,6 +35,7 @@
   const selectOptions = (values, selected) => values.map(([v, text]) => `<option value="${esc(v)}"${v === selected ? ' selected' : ''}>${esc(text)}</option>`).join('');
   function isImage(file) { return /^image\/(png|jpeg)$/.test(file.mime || '') || /\.(png|jpe?g)(?:[?#]|$)/i.test(file.href || ''); }
   function mount({target,entry,session,base,api,message,onSaved,onBack,onHistory}) {
+    const {uploadLimitMB,uploadLimitBytes,uploadFailure,showUploadFailures}=window.MedManagementShell;
     const original = entry.value;
     const attachments = (original.attachments || []).map(file => ({...file}));
     const cover = {src:original.cover_image || ''};
@@ -58,7 +59,7 @@
         <small id="paragraph-help">段落之間留一個空白行。</small>
         <fieldset><legend>上傳圖片／檔案及附件（選填）</legend>
           <label>選擇檔案<input type="file" name="files" multiple accept="image/png,image/jpeg,application/pdf" aria-describedby="upload-help"></label>
-          <small id="upload-help">可多選 PNG、JPEG 或 PDF，每個檔案上限 5 MB。選取後上傳，儲存消息時一併附加。</small>
+          <small id="upload-help">可多選 PNG、JPEG 或 PDF，每個檔案上限 ${uploadLimitMB} MB。選取後上傳，儲存消息時一併附加。</small>
           <div id="news-files"></div>
           <button type="button" id="news-choose">選用既有檔案</button><p>消息附件只出現在對應消息，另建文件項目後才會列入單位文件下載區；可共用同一檔案，不必重傳。</p>
         </fieldset>
@@ -117,25 +118,36 @@
     target.querySelector('#news-choose').onclick=async()=>{if(busy)return;setBusy(true);try{await window.MedFilePicker.choose({base,api,unit:original.owner_unit_id||form.elements.unit.value,onChoose:file=>{if(active()&&!attachments.some(f=>f.href===file.href)){attachments.push(file);drawFiles();message('已選用既有檔案，儲存消息後生效。');}}});}catch(err){if(active())message(err.message,true);}finally{if(active())setBusy(false);}};
     form.elements.files.onchange = async () => {
       const files=[...form.elements.files.files];
-      if(!files.length)return;
+      if(busy||!files.length)return;
       const unit=entry.revision ? original.owner_unit_id : form.elements.unit.value;
       setBusy(true);
-      let failed=false;
+      const failures=[];
       for(const file of files) {
+        if(!active())return;
         try {
-          if(file.size>5*1024*1024)throw Error('檔案超過 5 MB');
+          if(file.size>uploadLimitBytes)throw Error('檔案超限');
           const mime=file.type || (/\.pdf$/i.test(file.name)?'application/pdf':/\.png$/i.test(file.name)?'image/png':/\.jpe?g$/i.test(file.name)?'image/jpeg':'');
           if(!['image/png','image/jpeg','application/pdf'].includes(mime))throw Error('只支援 PNG、JPEG 或 PDF');
           const response=await fetch(new URL(`api/manage/files/${encodeURIComponent(unit)}`,base),{method:'POST',headers:{'Content-Type':mime,'X-CSRF-Token':session.csrf,'X-File-Name':encodeURIComponent(file.name)},body:file});
-          if(!response.headers.get('content-type')?.includes('application/json'))throw Error(response.status===413?'檔案超過伺服器允許的上傳大小。':'上傳服務暫時無法使用，請稍後再試。');
+          if(response.status===413)throw Object.assign(Error('伺服器拒絕接收檔案'),{status:413});
+          if(!response.headers.get('content-type')?.includes('application/json'))throw Error('上傳服務暫時無法使用，請稍後再試。');
           const result=await response.json();
           if(!response.ok)throw Error(typeof result.detail==='string'?result.detail:'上傳失敗');
           attachments.push({name:file.name,href:result.url,type:mime==='application/pdf'?'PDF':mime==='image/png'?'PNG':'JPEG',mime,size:`${Math.ceil(file.size/1024)} KB`});
-        } catch(error) { failed=true;if(active())message(`${file.name}：${error.message}`,true); }
+        } catch(error) {
+          failures.push({name:file.name,reason:uploadFailure(file,error)});
+        }
       }
       if(!active())return;
       setBusy(false);form.elements.files.value='';drawFiles();
-      if(!failed)message('檔案已上傳，請儲存草稿或發布以附加到消息。');
+      if(failures.length) {
+        const succeeded=files.length-failures.length;
+        const detail=failures.map(({name,reason})=>`${name}：${reason}`).join('\n');
+        message(`上傳完成：成功 ${succeeded} 個，失敗 ${failures.length} 個。\n${detail}`,true);
+        showUploadFailures({succeeded,failures,returnFocus:form.elements.files});
+      } else {
+        message('檔案已上傳，請儲存草稿或發布以附加到消息。');
+      }
     };
     form.onsubmit=async event=>{
       event.preventDefault();
