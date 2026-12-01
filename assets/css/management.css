@@ -60,5 +60,9 @@
 .audit-field dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 14px}
 .audit-field dl>div{background:var(--white);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
 .audit-field dt{font-weight:600;color:var(--forest);margin-bottom:4px}
+.upload-results{padding-left:1.4rem;margin:12px 0;overflow-wrap:anywhere}
+.upload-results li{padding:6px 0;line-height:1.6}
+.upload-results span{display:block}
+#library-upload [hidden]{display:none}
 .audit-field dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto}
 @media(max-width:600px){.audit-field dl{grid-template-columns:minmax(0,1fr)}}

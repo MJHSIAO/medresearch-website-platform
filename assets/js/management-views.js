@@ -121,15 +121,58 @@
       const data=await api('manage/files');if(serial!==ticket)return;
       const units=[...session.units];if(session.profile.role!=='unit_admin'&&!units.some(u=>u.id==='medresearch'))units.push({id:'medresearch',name:'醫學研究部'});
       frame('共用檔案庫','查看授權單位的上傳檔案與原始匯入檔案；匯入項目直接沿用原檔案，不會建立重複副本。',`<section class="panel upload-panel"><form id="library-upload"><label>所屬單位<select name="unit">${units.map(u=>`<option value="${e(u.id)}">${e(u.name)}</option>`).join('')}</select></label><label>選擇檔案<input type="file" name="file" accept="image/png,image/jpeg,application/pdf" required></label><button type="submit" class="button primary">${icon('upload')}上傳檔案</button><p class="panel-subtitle">PNG、JPEG 或 PDF，每個檔案最多 5 MB。上傳不會自動建立文件或消息；須由編輯器選用並發布。未被發布內容引用的上傳檔案不會公開。</p></form></section><div class="file-grid">${data.items.map(libraryCard).join('')||'<p class="empty">目前沒有可用檔案。</p>'}</div>`);
-      const form=document.getElementById('library-upload');form.onsubmit=async event=>{
-        event.preventDefault();const submit=form.querySelector('[type=submit]');const file=form.elements.file.files[0];if(!file)return;
-        try{submit.disabled=true;if(file.size>5*1024*1024)throw Error('檔案超過 5 MB');
-          const response=await fetch(new URL('api/manage/files/'+encodeURIComponent(form.elements.unit.value),base),{method:'POST',headers:{'Content-Type':file.type,'X-CSRF-Token':session.csrf,'X-File-Name':encodeURIComponent(file.name)},body:file});
-          if(!response.headers.get('content-type')?.includes('application/json'))throw Error('上傳服務暫時無法使用，請稍後再試。');
-          const result=await response.json();if(!response.ok)throw Error(result.detail||'上傳失敗');
-          if(serial!==ticket)return;message('檔案已保存到伺服器。');await render('media',false);
-        }catch(error){message(error.message,true);}finally{submit.disabled=false;}
+      const form=document.getElementById('library-upload');
+      const input=form.elements.file,unitSelect=form.elements.unit,submit=form.querySelector('[type=submit]');
+      input.multiple=true;input.required=false;input.setAttribute('aria-describedby','library-upload-help');
+      form.querySelector('.panel-subtitle').id='library-upload-help';
+      form.querySelector('.panel-subtitle').prepend('可一次多選；按住 Ctrl／Shift 選取多個檔案。');
+      const summary=document.createElement('p');summary.setAttribute('role','status');
+      const results=document.createElement('ul');results.className='upload-results';
+      const retry=document.createElement('button');retry.type='button';retry.className='button';retry.textContent='重試失敗檔案';retry.hidden=true;
+      form.append(summary,results,retry);
+      let batch=[],busy=false;
+      function draw(){
+        results.innerHTML=batch.map(item=>`<li><strong>${e(item.file.name)}</strong><span>${e(item.status)}</span></li>`).join('');
+        retry.hidden=busy||!batch.some(item=>item.failed);
+      }
+      input.onchange=()=>{
+        if(busy)return;
+        submit.disabled=false;unitSelect.disabled=false;
+        batch=[...input.files].map(file=>({file,status:'待上傳',failed:false,done:false}));
+        summary.textContent=batch.length?`已選擇 ${batch.length} 個檔案。`:'';draw();
       };
+      async function uploadBatch(items){
+        if(busy||!items.length)return;
+        const unit=unitSelect.value;
+        busy=true;input.disabled=true;unitSelect.disabled=true;submit.disabled=true;
+        form.setAttribute('aria-busy','true');
+        for(const [index,item] of items.entries()){
+          if(serial!==ticket)break;
+          const file=item.file;item.failed=false;item.status='上傳中…';
+          summary.textContent=`正在上傳 ${index+1}／${items.length}：${file.name}`;draw();
+          try{
+            if(file.size>5*1024*1024)throw Error('檔案超過 5 MB，請縮小後重新選取。');
+            const mime=file.type||(/\.pdf$/i.test(file.name)?'application/pdf':/\.png$/i.test(file.name)?'image/png':/\.jpe?g$/i.test(file.name)?'image/jpeg':'');
+            if(!['image/png','image/jpeg','application/pdf'].includes(mime))throw Error('只支援 PNG、JPEG 或 PDF。');
+            const result=await api('manage/files/'+encodeURIComponent(unit),'POST',file,{'Content-Type':mime,'X-File-Name':encodeURIComponent(file.name)});
+            item.done=true;item.status='上傳成功';
+            data.items.unshift({url:result.url,size:result.size,name:file.name,mime,unit,source:'uploaded',usages:[]});
+          }catch(error){item.failed=true;item.status=`上傳失敗：${error.message}`;}
+          if(serial!==ticket)break;
+          draw();
+          workspace.querySelector('.file-grid').innerHTML=data.items.map(libraryCard).join('')||'<p class="empty">目前沒有可用檔案。</p>';
+        }
+        busy=false;
+        if(serial!==ticket)return;
+        input.disabled=false;unitSelect.disabled=false;submit.disabled=false;form.setAttribute('aria-busy','false');
+        // Keep the original unit fixed while failed files are waiting for a retry.
+        unitSelect.disabled=batch.some(item=>item.failed);
+        summary.textContent=`上傳完成：成功 ${batch.filter(item=>item.done).length} 個，失敗 ${batch.filter(item=>item.failed).length} 個。`;
+        submit.disabled=batch.every(item=>item.done||item.failed);
+        input.value='';draw();
+      }
+      form.onsubmit=event=>{event.preventDefault();if(!batch.length){summary.textContent='請先選擇檔案。';input.focus();return;}void uploadBatch(batch.filter(item=>!item.done&&!item.failed));};
+      retry.onclick=()=>{void uploadBatch(batch.filter(item=>item.failed));};
     }
     let analyticsLoading;
     async function loadAnalytics(){
