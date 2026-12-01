@@ -6,6 +6,8 @@ import threading
 from pathlib import Path
 from contextlib import contextmanager
 
+SUPERVISED_FIELDS = ('summary', 'introduction', 'responsibilities')
+
 
 class Store:
     def __init__(self, directory, source):
@@ -290,6 +292,8 @@ class Store:
             self._write(state)
 
     def collection(self, state, kind):
+        if kind == 'supervised':
+            return self.organization(state)['supervised']
         if kind in state['content']:
             return copy.deepcopy(state['content'][kind])
         if kind == 'theme':
@@ -299,3 +303,11 @@ class Store:
             return [{'id': 'site-notice', 'text': notice, 'href': '', 'active': True}] if notice else []
         value = json.loads((self.source / f'{kind}.json').read_text(encoding='utf-8-sig'))
         return value
+
+    def organization(self, state):
+        chart = json.loads((self.source / 'organization.json').read_text(encoding='utf-8-sig'))
+        overrides = {item['id']: item for item in state['content'].get('supervised', [])}
+        for item in chart['supervised']:
+            saved = overrides.get(item['id'], {})
+            item.update({key: saved[key] for key in (*SUPERVISED_FIELDS, 'updated_at') if key in saved})
+        return chart

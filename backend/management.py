@@ -12,8 +12,9 @@ from .personnel import ordered_people, sync_members, validate_person, clear_link
 from .documents import active_units, file_usages, imported_files, validate_file_scope
 from .identity import oauth_display_name
 from .audit_detail import audit_changes, audit_name
+from .store import SUPERVISED_FIELDS
 
-KINDS = {'units', 'news', 'people', 'pages', 'services', 'site', 'theme', 'documents'}
+KINDS = {'units', 'news', 'people', 'pages', 'services', 'site', 'theme', 'documents', 'supervised'}
 MANAGERS = {'unit_admin', 'site_admin', 'system_admin'}
 LABELS = {'internal_user': '一般院內人員', 'unit_admin': '單位管理員', 'site_admin': '醫研部總管理員', 'system_admin': '系統管理員'}
 
@@ -33,7 +34,8 @@ def profile(claims, settings, state):
         return {'identity': identity, 'role': 'system_admin', 'units': [], 'bootstrap': True}
     grant = state['grants'].get(identity, {}) if identity else {}
     return {'identity': identity, 'role': grant.get('role', 'internal_user') if grant.get('active') else 'internal_user',
-            'units': grant.get('units', []), 'bootstrap': False}
+            'units': grant.get('units', []), 'bootstrap': False,
+            'supervised_units': grant.get('supervised_units', []) if grant.get('active') and grant.get('role') == 'unit_admin' else []}
 
 
 def owner(kind, item):
@@ -47,6 +49,8 @@ def allowed(actor, kind, item):
         return False
     if actor['role'] == 'site_admin':
         return True
+    if kind == 'supervised':
+        return actor['role'] == 'unit_admin' and item.get('id') in actor.get('supervised_units', [])
     return actor['role'] == 'unit_admin' and kind in {'units', 'people', 'news', 'documents'} and owner(kind, item) in actor['units']
 
 
@@ -84,6 +88,24 @@ def validate(value):
             validate(child)
     elif isinstance(value, str) and ('<' in value or '>' in value):
         raise HTTPException(422, '請輸入純文字，不接受 HTML 標籤')
+
+
+def supervised_text(value):
+    """Validate the introduction fields independently of chart structure."""
+    result = {}
+    for key, label, maximum in (('summary', '摘要', 300), ('introduction', '單位介紹', 5000)):
+        text = value.get(key)
+        if not isinstance(text, str) or not 1 <= len(text.strip()) <= maximum:
+            raise HTTPException(422, f'{label}請填寫 1–{maximum} 字')
+        result[key] = text.strip()
+    tasks = value.get('responsibilities')
+    if not isinstance(tasks, list) or not 1 <= len(tasks) <= 20 or any(
+        not isinstance(task, str) or not 1 <= len(task.strip()) <= 500 for task in tasks
+    ):
+        raise HTTPException(422, '主要任務請填寫 1–20 項，每項最多 500 字')
+    result['responsibilities'] = [task.strip() for task in tasks]
+    validate(result)
+    return result
 
 
 def validate_unit_sections(sections):
@@ -159,9 +181,16 @@ def install(app, runtime, store):
         state = store.read()
         actor, record = context(request, state)
         record.setdefault('csrf', secrets.token_urlsafe(32))
+        supervised = store.collection(state, 'supervised')
+        supervised_choices = [{'id': item['id'], 'name': item['label']}
+                              for item in supervised if allowed(actor, 'supervised', item)]
+        kinds = ['units', 'news', 'people', 'documents'] if actor['role'] == 'unit_admin' else [
+            kind for kind in sorted(KINDS - {'supervised'}) if kind != 'theme' or actor['role'] == 'system_admin']
+        if supervised_choices:
+            kinds.append('supervised')
         return {'profile': actor, 'label': LABELS[actor['role']], 'csrf': record['csrf'],
                 'units': [{'id': u['id'], 'name': u['name'] + ('（本部）' if u['id']=='medresearch' else '')} for u in store.collection(state, 'units') if allowed(actor, 'units', u)],
-                'kinds': [k for k in sorted(KINDS) if k != 'theme' or actor['role'] == 'system_admin'] if actor['role'] != 'unit_admin' else ['units', 'news', 'people', 'documents']}
+                'kinds': kinds, 'supervised_units': supervised_choices}
 
     @app.get('/api/manage/grants')
     async def grants(request: Request):
@@ -201,11 +230,25 @@ def install(app, runtime, store):
             known = {u['id'] for u in store.collection(state, 'units')}
             if any(not isinstance(u, str) or u not in known for u in units) or (role == 'unit_admin' and not units):
                 raise HTTPException(422, '請選擇有效的管理單位')
+            previous_scope = (old or {}).get('supervised_units', [])
+            supervised_scope = payload.get('supervised_units', previous_scope)
+            if actor['role'] != 'system_admin' and supervised_scope != previous_scope:
+                raise HTTPException(403, '只有系統管理員可設定督導單位編輯授權')
+            if role != 'unit_admin':
+                supervised_scope = []
+            elif 'supervised_units' in payload:
+                known_supervised = {item['id'] for item in store.collection(state, 'supervised')}
+                if not isinstance(supervised_scope, list) or any(
+                    not isinstance(unit, str) or unit not in known_supervised for unit in supervised_scope
+                ):
+                    raise HTTPException(422, '請選擇有效的督導單位')
             if old and old['role'] == 'system_admin' and old['active'] and (not active or role != 'system_admin'):
                 others = any(k != identity and v['role'] == 'system_admin' and v['active'] for k, v in state['grants'].items())
                 if not others and not runtime.settings.system_admin_ids:
                     raise HTTPException(409, '不能停用最後一位系統管理員')
             state['grants'][identity] = {'role': role, 'units': sorted(set(units)) if role == 'unit_admin' else [], 'active': active}
+            if supervised_scope:
+                state['grants'][identity]['supervised_units'] = sorted(set(supervised_scope))
             if name:
                 state['grants'][identity]['name'] = name.strip()
             if old:
@@ -241,6 +284,12 @@ def install(app, runtime, store):
         value = payload.get('value')
         if not isinstance(value, dict):
             raise HTTPException(422, '內容格式不正確')
+        if kind == 'supervised':
+            if not old:
+                raise HTTPException(404, '找不到督導單位')
+            if value.keys() - set(SUPERVISED_FIELDS):
+                raise HTTPException(422, '只可修改摘要、單位介紹與主要任務')
+            value = supervised_text(value)
         value = copy.deepcopy(value)
         if old:
             value = {**old, **value}
@@ -338,7 +387,7 @@ def install(app, runtime, store):
         if kind == 'theme':
             if not re.fullmatch(r'#[0-9a-fA-F]{6}', str(value.get('accent', ''))) or str(value.get('width')) not in {'1100', '1200', '1320'}:
                 raise HTTPException(422, '請選擇有效的色碼與版面寬度')
-        else:
+        elif kind != 'supervised':
             required = 'name' if kind in {'units', 'people', 'site'} else 'title'
             if not isinstance(value.get(required), str) or not value[required].strip():
                 raise HTTPException(422, '名稱／標題不可空白')
@@ -366,12 +415,16 @@ def install(app, runtime, store):
             state['history'].append({'version': secrets.token_hex(12), 'kind': kind, 'id': identifier, 'value': old, 'time': old.get('updated_at', '原始版本')})
         if singleton:
             state['content'][kind] = value
+        elif kind == 'supervised':
+            saved = state['content'].setdefault(kind, [])
+            saved[:] = [item for item in saved if item['id'] != identifier]
+            saved.append({key: value[key] for key in ('id', *SUPERVISED_FIELDS, 'updated_at')})
         else:
             state['content'][kind] = [value if i['id'] == identifier else i for i in items] if old else items + [value]
         if kind == 'people':
             sync_members(state, store, value['unit_id'])
         audit(state, actor, '儲存內容', kind, identifier, owner(kind, value),
-              before=old, after=value, name='共用外觀設定' if kind == 'theme' else '')
+              before=old, after=value, name=value['label'] if kind == 'supervised' else '共用外觀設定' if kind == 'theme' else '')
         return {'value': value, 'revision': revision(value)}
 
     def announcement_actor(request, state, write=False):
@@ -475,6 +528,8 @@ def install(app, runtime, store):
         return {'items': items}
 
     def audit_visible(actor, record):
+        if record['kind'] == 'supervised':
+            return allowed(actor, 'supervised', {'id': record['id']})
         return actor['role'] in {'site_admin', 'system_admin'} or record.get('unit') in actor['units']
 
     @app.get('/api/manage/audit/{record_id}')
@@ -489,10 +544,11 @@ def install(app, runtime, store):
     @app.get('/data/{kind}.json')
     async def public_data(kind: str):
         if kind == 'organization':
-            # Read-only layout of the user-supplied public organization chart.
-            # Not a managed collection or a source of unit/permission records.
-            return FileResponse(store.source / 'organization.json', headers={'Cache-Control': 'no-cache'})
-        if kind not in KINDS | {'media'} or kind == 'theme':
+            chart = store.organization(store.read())
+            chart['supervised'] = [item for item in chart['supervised']
+                                   if item.get('status') == 'active' and visible(item, 'supervised')]
+            return JSONResponse(chart, headers={'Cache-Control': 'no-cache'})
+        if kind not in KINDS | {'media'} or kind in {'theme', 'supervised'}:
             raise HTTPException(404)
         state = store.read()
         value = store.collection(state, kind)

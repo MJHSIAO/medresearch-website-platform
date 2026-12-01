@@ -22,6 +22,7 @@
     const items=[{id:'overview',label:'工作台',icon:'home'},{id:'analytics',label:'瀏覽統計',icon:'chart'}];
     for(const [id,label,symbol] of [['documents','單位文件與表單','file'],['news','消息與發布','file'],['units','單位資料','building'],['people','單位成員','people']])if(session.kinds.includes(id))items.push({id,label,icon:symbol});
     items.push({id:'media',label:'共用檔案庫',icon:'image'});
+    if(session.kinds.includes('supervised'))items.push({id:'supervised',label:'督導單位介紹',icon:'building'});
     if(['site_admin','system_admin'].includes(session.profile.role))items.push({id:'announcements',label:'跑馬燈公告',icon:'bell'});
     for(const [id,label] of [['pages','一般內容頁'],['services','首頁服務']])if(session.kinds.includes(id))items.push({id,label,icon:'file'});
     if(['site_admin','system_admin'].includes(session.profile.role))items.push({id:'grants',label:'人員權限',icon:'shield',group:'管理設定'});

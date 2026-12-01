@@ -6,6 +6,8 @@
     const workspace=document.getElementById('workspace');
     const names={documents:'單位文件與表單',news:'消息與發布',units:'單位資料',people:'單位成員',pages:'一般內容頁',services:'首頁服務',site:'網站資訊與導覽',theme:'共用外觀設定'};
     const roles={unit_admin:'單位管理員',site_admin:'醫研部總管理員',system_admin:'系統管理員'};
+    const maxFileBytes=5*1024*1024;
+    const fileSize=bytes=>`${(bytes/1024/1024).toFixed(2)} MiB（${bytes.toLocaleString('zh-TW')} 位元組）`;
     let ticket=0,current='overview',entries=[],filter='all',query='',grants=[];
     const unitName=shell.unitName;
     const safeUrl=path=>{try{const url=new URL(path,base);return ['http:','https:'].includes(url.protocol)?url.href:'';}catch{return '';}};
@@ -17,6 +19,7 @@
     function newsTable(items){return table(['消息內容','所屬單位','狀態','更新日期',''],newsRows(items));}
     const auditFields = {
       name:'名稱',title:'標題',summary:'摘要',short_name:'單位簡稱',short_description:'單位摘要',
+      responsibilities:'主要任務',supervised_units:'督導單位介紹編輯授權',
       full_description:'完整介紹',purpose:'宗旨',description:'說明',bio:'簡介',profile:'個人介紹',
       enabled:'啟用個人介紹',photo_href:'照片',profile_href:'公開介紹連結',department_group:'本部顯示區域',
       education:'學歷',positions:'現職',experience:'經歷',english_name:'英文姓名／學位',
@@ -151,13 +154,18 @@
           const file=item.file;item.failed=false;item.status='上傳中…';
           summary.textContent=`正在上傳 ${index+1}／${items.length}：${file.name}`;draw();
           try{
-            if(file.size>5*1024*1024)throw Error('檔案超過 5 MB，請縮小後重新選取。');
+            if(file.size>maxFileBytes)throw Error(`檔案大小為 ${fileSize(file.size)}，超過每檔 5 MB 上限，請縮小後重新選取。`);
             const mime=file.type||(/\.pdf$/i.test(file.name)?'application/pdf':/\.png$/i.test(file.name)?'image/png':/\.jpe?g$/i.test(file.name)?'image/jpeg':'');
             if(!['image/png','image/jpeg','application/pdf'].includes(mime))throw Error('只支援 PNG、JPEG 或 PDF。');
             const result=await api('manage/files/'+encodeURIComponent(unit),'POST',file,{'Content-Type':mime,'X-File-Name':encodeURIComponent(file.name)});
             item.done=true;item.status='上傳成功';
             data.items.unshift({url:result.url,size:result.size,name:file.name,mime,unit,source:'uploaded',usages:[]});
-          }catch(error){item.failed=true;item.status=`上傳失敗：${error.message}`;}
+          }catch(error){
+            item.failed=true;
+            item.status=error.status===413
+              ? `上傳失敗：檔案大小為 ${fileSize(file.size)}，符合每檔 5 MB 上限，但伺服器拒絕接收（HTTP 413）。可能是伺服器上傳限制，請聯繫網站管理員。`
+              : `上傳失敗：${error.message}`;
+          }
           if(serial!==ticket)break;
           draw();
           workspace.querySelector('.file-grid').innerHTML=data.items.map(libraryCard).join('')||'<p class="empty">目前沒有可用檔案。</p>';
@@ -206,7 +214,11 @@
         return;
       }
       const result=await getContent(id);if(serial!==ticket)return;entries=result;
-      if(id==='documents'){entries.sort(timeSort);showDocuments();}
+      if(id==='supervised'){
+        const rows=entries.map(({value},index)=>`<tr><td>${e(value.label)}</td><td>${e(value.summary)}</td><td>${editButton(id,index)}</td></tr>`).join('');
+        frame('督導單位介紹','編輯獲授權的單位摘要、介紹與主要任務。',`<section class="panel">${table(['督導單位','摘要',''],rows)}</section>`);
+      }
+      else if(id==='documents'){entries.sort(timeSort);showDocuments();}
       else if(id==='news'){entries.sort(timeSort);showNews();}
       else if(id==='units')showUnits();
       else if(['site','theme'].includes(id)&&entries.length)await onEdit(id,entries[0]);else showRecords(id);

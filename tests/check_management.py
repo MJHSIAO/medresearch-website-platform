@@ -33,6 +33,54 @@ def main():
         assert ordinary.get('/admin').status_code == 403
         assert ordinary.get('/api/manage').status_code == 403
         assert a.get('/api/manage/grants').status_code == 403
+        supervised_route = '/api/manage/content/supervised'
+        assert 'supervised' not in a.get('/api/manage').json()['kinds']
+        assert a.get(supervised_route).json()['items'] == []
+        assert ordinary.get(supervised_route).status_code == 403
+        choices = root.get('/api/manage').json()['supervised_units']
+        assert len(choices) == 7
+        assert len(dept.get(supervised_route).json()['items']) == 7
+        first, second = [item['value']['id'] for item in root.get(supervised_route).json()['items'][:2]]
+        def supervised_grant(c, scope):
+            old = next(item for item in c.get('/api/manage/grants').json()['items'] if item['identity'] == 'UNIT_A')
+            return c.put('/api/manage/grants', json={'identity': 'UNIT_A', 'role': 'unit_admin',
+                         'units': ['ai-center'], 'active': True, 'supervised_units': scope, 'revision': old['revision']})
+        assert supervised_grant(dept, [first]).status_code == 403
+        assert supervised_grant(root, ['unknown']).status_code == 422
+        assert supervised_grant(root, [first]).status_code == 200
+        scope = a.get('/api/manage').json()
+        assert 'supervised' in scope['kinds'] and [item['id'] for item in scope['supervised_units']] == [first]
+        items = a.get(supervised_route).json()['items']
+        assert [item['value']['id'] for item in items] == [first]
+        entry = items[0]
+        edits = {'summary': '督導授權同步測試', 'introduction': '單位介紹測試', 'responsibilities': ['工作項目']}
+        payload = {'value': edits, 'revision': entry['revision']}
+        assert a.put(f'{supervised_route}/{second}', json=payload).status_code == 403
+        missing_csrf = {'x-csrf-token': ''}
+        assert a.put(f'{supervised_route}/{first}', json=payload, headers=missing_csrf).status_code == 403
+        assert a.put(f'{supervised_route}/{first}', json={**payload, 'value': {**edits, 'visibility': 'internal'}}).status_code == 422
+        assert a.put(f'{supervised_route}/{first}', json={**payload, 'value': {**edits, 'responsibilities': ['<script>']}}).status_code == 422
+        assert a.put(f'{supervised_route}/{first}', json=payload).status_code == 200
+        assert a.put(f'{supervised_route}/{first}', json=payload).status_code == 409
+        chart = TestClient(app).get('/data/organization.json').json()
+        public_item = next(item for item in chart['supervised'] if item['id'] == first)
+        assert all(public_item[key] == val for key, val in edits.items())
+        assert public_item['rect'] == entry['value']['rect'] and public_item['source_url'] == entry['value']['source_url']
+        assert 'supervised_units' not in public_item
+        assert TestClient(app).get('/data/supervised.json').status_code == 404
+        chart['supervised'] += [
+            {**public_item, 'id': 'internal-probe', 'visibility': 'internal'},
+            {**public_item, 'id': 'draft-probe', 'status': 'draft'},
+        ]
+        with patch.object(store, 'organization', return_value=chart):
+            published_ids = [item['id'] for item in TestClient(app).get('/data/organization.json').json()['supervised']]
+            assert 'internal-probe' not in published_ids and 'draft-probe' not in published_ids
+        assert a.get(f'/api/manage/history/supervised/{first}').json()['items']
+        assert any(row['kind'] == 'supervised' and row['id'] == first for row in a.get('/api/manage/audit').json()['items'])
+        assert supervised_grant(root, []).status_code == 200
+        assert a.get(supervised_route).json()['items'] == []
+        assert a.get(f'/api/manage/history/supervised/{first}').json()['items'] == []
+        assert a.put(f'{supervised_route}/{first}', json=payload).status_code == 403
         assert dept.put('/api/manage/grants', json={'identity':'ESCALATE','role':'system_admin','units':[],'active':True}).status_code == 403
         assert a.get('/api/manage/content/site').json()['items'] == []
         own = a.get('/api/manage/content/units').json()['items']

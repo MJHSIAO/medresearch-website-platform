@@ -6,13 +6,20 @@
   const names = {documents:'單位文件與表單',units:'單位資料',news:'消息與發布',people:'單位成員',pages:'一般內容頁',services:'首頁服務',site:'網站資訊與導覽',theme:'共用外觀設定'};
   const roles = {unit_admin:'單位管理員',site_admin:'醫研部總管理員',system_admin:'系統管理員'};
   let session, shell, views;
+  const supervisedFields = [
+    ['summary', '摘要', 300],
+    ['introduction', '單位介紹', 5000],
+    ['responsibilities', '主要任務（每行一項）', null],
+  ];
   const esc = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const message = (text, error=false) => {status.textContent=text;status.className=error?'status-message error':'status-message';status.hidden=!text;};
   async function api(path, method='GET', data, extraHeaders={}) {
     const binary=data instanceof Blob;
     const response = await fetch(new URL('api/'+path,base), {method,headers:{'Content-Type':binary?data.type:'application/json',...extraHeaders,'X-CSRF-Token':session?.csrf||''},body:data===undefined?undefined:binary?data:JSON.stringify(data)});
     if (response.status === 413 && binary) {
-      throw Error('檔案太大，請將檔案縮小後再試（上限 5 MB）。');
+      const error = Error('檔案太大，請將檔案縮小後再試（上限 5 MB）。');
+      error.status = response.status;
+      throw error;
     }
     if(!response.headers.get('content-type')?.includes('application/json'))throw Error('伺服器暫時無法使用，請稍後再試。');
     const result=await response.json();
@@ -82,6 +89,28 @@
   }
   async function edit(kind,entry){
     const serial=formRoute(kind);
+    if(kind==='supervised'){
+      const item=entry.value;
+      const fields=supervisedFields.map(([key,label,max])=>{
+        const value=key==='responsibilities' ? item[key].join('\n') : item[key];
+        return `<label>${label}<textarea name="${key}" required rows="${key==='summary'?3:6}" ${max?`maxlength="${max}"`:''}>${esc(value)}</textarea></label>`;
+      }).join('');
+      workspace.innerHTML=`<h2>${esc(item.label)}</h2><form id="supervised-editor">${fields}<p>主要任務可填 1–20 項，每項最多 500 字。</p><button type="submit">儲存介紹</button></form><div id="supervised-actions" class="actions"></div>`;
+      const form=document.getElementById('supervised-editor');
+      submit(form,async()=>{
+        const value=Object.fromEntries(supervisedFields.map(([key])=>[key,form.elements[key].value.trim()]));
+        value.responsibilities=value.responsibilities.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+        const result=await api(`manage/content/supervised/${encodeURIComponent(item.id)}`,'PUT',{value,revision:entry.revision});
+        if(!views.isCurrent(serial))return;
+        message('已儲存督導單位介紹。公開頁面重新載入後會顯示更新。');
+        await edit(kind,result);
+      });
+      const actions=document.getElementById('supervised-actions');
+      button('返回列表',()=>list(kind),actions);
+      button('查看歷史版本',()=>showHistory(kind,entry),actions);
+      decorate('編輯督導單位','請填寫可公開的內容。已公開的介紹在儲存後更新。');
+      return;
+    }
     if(['documents','news','people'].includes(kind)&&!window.MedFilePicker){
       await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=new URL('assets/js/file-picker.js',base);script.onload=resolve;script.onerror=()=>reject(Error('檔案選用介面載入失敗，請重新整理。'));document.head.append(script);});
       if(!views.isCurrent(serial))return;
@@ -190,8 +219,24 @@
     const serial=formRoute('grants');
     workspace.innerHTML=`<h2>${g.revision?'調整':'新增'}人員授權</h2><form id="grant">${field('identity','員編／識別值',g.identity)}${field('name','姓名（選填）',g.name||'')}<label>角色<select name="role">${options(Object.entries(roles).filter(([k])=>session.profile.role==='system_admin'||k==='unit_admin'),g.role)}</select></label><fieldset><legend>管理單位（單位管理員必選，可複選）</legend>${session.units.map(u=>`<label><input type="checkbox" name="units" value="${esc(u.id)}" ${g.units.includes(u.id)?'checked':''}>${esc(u.name)}</label>`).join('')}</fieldset><label><input type="checkbox" name="active" ${g.active?'checked':''}>啟用此授權</label><button type="submit">儲存授權</button></form>`;
     const form=document.getElementById('grant');if(g.revision)form.elements.identity.readOnly=true;
-      const scopeHelp=document.createElement('p');scopeHelp.textContent='管理醫學研究部本部，請選「單位管理員」並勾選「醫學研究部（本部）」。醫研部總管理員是跨單位權限。';form.querySelector('fieldset').before(scopeHelp);
-    submit(form,async()=>{await api('manage/grants','PUT',{identity:form.elements.identity.value,name:form.elements.name.value,role:form.elements.role.value,units:[...form.querySelectorAll('[name=units]:checked')].map(x=>x.value),active:form.elements.active.checked,revision:g.revision||null});if(!views.isCurrent(serial))return;message('授權已更新，所有後續操作會立即使用新權限。');await grants();});
+    const scopeHelp=document.createElement('p');scopeHelp.textContent='管理醫學研究部本部，請選「單位管理員」並勾選「醫學研究部（本部）」。醫研部總管理員是跨單位權限。';form.querySelector('fieldset').before(scopeHelp);
+    const canGrantSupervised=session.profile.role==='system_admin';
+    if(canGrantSupervised){
+      const scope=document.createElement('fieldset');
+      scope.innerHTML=`<legend>督導單位介紹編輯（選填）</legend>${session.supervised_units.map(unit=>`<label><input type="checkbox" name="supervised_units" value="${esc(unit.id)}" ${g.supervised_units?.includes(unit.id)?'checked':''}>${esc(unit.name)}</label>`).join('')}`;
+      form.querySelector('fieldset').after(scope);
+      const update=()=>{scope.hidden=scope.disabled=form.elements.role.value!=='unit_admin';};
+      form.elements.role.addEventListener('change',update);update();
+    }
+    submit(form,async()=>{
+      const role=form.elements.role.value;
+      const checked=name=>[...form.querySelectorAll(`[name=${name}]:checked`)].map(input=>input.value);
+      const payload={identity:form.elements.identity.value,name:form.elements.name.value,role,units:checked('units'),active:form.elements.active.checked,revision:g.revision||null};
+      if(canGrantSupervised && role==='unit_admin')payload.supervised_units=checked('supervised_units');
+      await api('manage/grants','PUT',payload);
+      if(!views.isCurrent(serial))return;
+      message('授權已更新，所有後續操作會立即使用新權限。');await grants();
+    });
     button('返回人員列表',grants);
     decorate(g.revision?'調整人員授權':'新增人員授權','請設定對方的管理角色與單位；不會切換您目前的身分。');
   }
