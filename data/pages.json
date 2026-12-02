@@ -315,7 +315,7 @@
       },
       {
         "title": "正式申請",
-        "content": "請使用醫學研究部官網的研究諮詢協助入口送出需求；表單欄位與回覆流程以官方頁面為準。"
+        "content": "請依諮詢方向選擇本站列出的預約入口；需要申請文件時，可先查看本站文件表單。"
       }
     ],
     "source_url": "https://depart.femh.org.tw/medresearch/Request.html",
@@ -330,8 +330,8 @@
             "tag": "學術研發室主任／研究型主治醫師",
             "actions": [
               {
-                "label": "查看聯絡說明",
-                "href": "https://depart.femh.org.tw/medresearch/Request.html"
+                "label": "查看本站研究諮詢申請文件",
+                "href": "content-page.html?page=downloads&topic=consultation"
               },
               {
                 "label": "電子郵件",
@@ -444,12 +444,12 @@
         "cards": [
           {
             "title": "博士研究協助申請單（含學術倫理）",
-            "text": "原官網提供 Word 申請文件；填寫及寄送方式請依原官網說明。",
-            "tag": "原站文件 · DOC",
+            "text": "由本站文件表單查找申請文件。送件方式請向承辦單位確認。",
+            "tag": "研究諮詢文件",
             "actions": [
               {
-                "label": "開啟官方申請單",
-                "href": "https://depart.femh.org.tw/medresearch/Doc/%E5%8D%9A%E5%A3%AB%E7%A0%94%E7%A9%B6%E5%8D%94%E5%8A%A9%E7%94%B3%E8%AB%8B%E5%96%AE.doc"
+                "label": "查看研究諮詢申請文件",
+                "href": "content-page.html?page=downloads&topic=consultation"
               }
             ]
           }
@@ -482,7 +482,7 @@
     "sections": [
       {
         "title": "學術倫理比對",
-        "content": "研究者可由官網查看 iThenticate 申請及學術倫理比對資訊。"
+        "content": "研究者可從本站文件表單查找 iThenticate 申請資訊。"
       },
       {
         "title": "審查與申請",
@@ -1097,12 +1097,12 @@
         "cards": [
           {
             "title": "約用助理人員相關注意事項",
-            "text": "開啟原官網公開 PDF。正式適用內容請洽學術研發室。",
-            "tag": "原站文件 · PDF",
+            "text": "由本站查找學術研發室文件。正式適用內容請洽學術研發室。",
+            "tag": "學術研發室文件",
             "actions": [
               {
-                "label": "開啟官方 PDF",
-                "href": "https://depart.femh.org.tw/medresearch/Doc/%E7%B4%84%E7%94%A8%E5%8A%A9%E7%90%86%E4%BA%BA%E5%93%A1%E7%9B%B8%E9%97%9C%E6%B3%A8%E6%84%8F%E4%BA%8B%E9%A0%85.pdf"
+                "label": "查看學術研發室文件表單",
+                "href": "content-page.html?page=downloads&topic=research"
               }
             ]
           },

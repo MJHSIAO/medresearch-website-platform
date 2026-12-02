@@ -9,10 +9,11 @@
   }
 
   function renderExternalLink(item) {
-    const note = item.note ? `<span>${D.escapeHTML(item.note)}</span>` : '<span>前往官方資訊</span>';
     const anchor = item.href.startsWith('#');
-    const href = anchor || /^https?:/.test(item.href) ? item.href : `${root()}/${item.href}`;
-    return `<a class="unit-resource-link" href="${D.escapeHTML(href)}"${anchor ? '' : ' target="_blank" rel="noopener"'}><strong>${D.escapeHTML(item.label)} <span aria-hidden="true">${anchor ? '→' : '↗'}</span></strong>${note}</a>`;
+    const external = /^https?:\/\//i.test(item.href);
+    const note = `<span>${D.escapeHTML(item.note||(external?'前往官方資訊':'查看本站資訊'))}</span>`;
+    const href = anchor || external ? item.href : `${root()}/${item.href}`;
+    return `<a class="unit-resource-link" href="${D.escapeHTML(href)}"${external ? ' target="_blank" rel="noopener"' : ''}><strong>${D.escapeHTML(item.label)} <span aria-hidden="true">${external ? '↗' : '→'}</span></strong>${note}</a>`;
   }
 
   function renderSpecialSection(section, index) {

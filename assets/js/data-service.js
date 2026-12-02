@@ -3,12 +3,61 @@
 
   const cache = new Map();
   const departmentChart = 'assets/images/department-organization.png';
+  const oldFormBase = 'https://depart.femh.org.tw/medresearch/';
+  const formTopics = {
+    research: {label:'學術研發室表單',legacy:'ResearchTable.html',unit:'academic-office',intranet:true,
+      extraSource:{label:'約用助理人員相關注意事項',legacy:'Doc/'+encodeURIComponent('約用助理人員相關注意事項')+'.pdf'}},
+    'core-lab': {label:'共同研究室表單',legacy:'CoreLabTable.html',unit:'core-laboratory',intranet:true},
+    'clinical-trial': {label:'臨床試驗中心表單',legacy:'ClinicalTable.html',unit:'clinical-trial-center'},
+    ethics: {label:'學術倫理表單',legacy:'EthicsTable.html',keyword:'學術倫理'},
+    ithenticate: {label:'iThenticate 申請',legacy:'iThenticate.html',keyword:'iThenticate',intranet:true,
+      service:{label:'前往院方 iThenticate 登入',href:'https://femh.turnitin.com/home/sign-in'}},
+    animal: {label:'動物實驗室表單',legacy:'AnimalTable.html',unit:'animal-laboratory'},
+    biosafety: {label:'生物安全申請表單',legacy:'BiosafeTable.html',keyword:'生物安全'},
+    biobank: {label:'人體生物資料庫表單',unit:'biobank'},
+    consultation: {label:'研究諮詢申請文件',legacy:'Doc/'+encodeURIComponent('博士研究協助申請單')+'.doc',keyword:'博士研究協助',special:true},
+  };
+  const formDirectoryHref = topic => 'content-page.html?page=downloads'+(Object.hasOwn(formTopics,topic)?'&topic='+encodeURIComponent(topic):'');
+  const formSource = legacy => new URL(legacy,oldFormBase).href;
+
+  function siteFormHref(href) {
+    if(typeof href!=='string'||!href) return href;
+    let url,path;
+    try {
+      url=new URL(href,oldFormBase);
+      path=decodeURIComponent(url.pathname).toLowerCase();
+    }catch{return href;}
+    if(!['http:','https:'].includes(url.protocol)||url.hostname!=='depart.femh.org.tw')return href;
+    if(path==='/medresearch/document.html')return formDirectoryHref();
+    if(path==='/medresearch/request.html')return formDirectoryHref('consultation');
+    if(path==='/medresearch/doc/博士研究協助申請單.doc')return formDirectoryHref('consultation');
+    if(path==='/medresearch/doc/約用助理人員相關注意事項.pdf')return formDirectoryHref('research');
+    const topic=Object.keys(formTopics).find(key=>formTopics[key].legacy&&
+      !formTopics[key].special&&path==='/medresearch/'+formTopics[key].legacy.toLowerCase());
+    return topic?formDirectoryHref(topic):href;
+  }
+
+  function normalizeFormLinks(value) {
+    if(Array.isArray(value))return value.map(normalizeFormLinks);
+    if(value&&typeof value==='object'){
+      const normalized=Object.fromEntries(Object.entries(value).map(
+        ([key,child])=>[key,key==='href'?siteFormHref(child):normalizeFormLinks(child)]
+      ));
+      if(normalized.href!==value.href&&normalized.href===formDirectoryHref('consultation')&&value.label)
+        normalized.label='查看研究諮詢申請文件';
+      if(normalized.href!==value.href&&normalized.href===formDirectoryHref('research')&&value.label==='開啟官方 PDF')
+        normalized.label='查看學術研發室文件表單';
+      return normalized;
+    }
+    return value;
+  }
   const root = () => document.body.dataset.root || '.';
   async function load(name) {
     if (cache.has(name)) return cache.get(name);
     const response = await fetch(`${root()}/data/${name}.json`);
     if (!response.ok) throw new Error(`無法載入 ${name} 資料`);
-    const value = await response.json();
+    const data = await response.json();
+    const value = ['site','units','news','pages','services','organization'].includes(name)?normalizeFormLinks(data):data;
     cache.set(name, value);
     return value;
   }
@@ -77,6 +126,7 @@
 
   window.MedData = {
     load, getUnits, getUnit, getNews, publicNews, isPublic, publicUnit,
-    escapeHTML, formatDate, statusLabels, resolveUnitCards, departmentChart
+    escapeHTML, formatDate, statusLabels, resolveUnitCards, departmentChart,
+    formTopics, formDirectoryHref, formSource, siteFormHref
   };
 })();

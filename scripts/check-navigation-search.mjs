@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
+import { runInNewContext } from 'node:vm';
 
 const root = resolve('.');
 async function walk(dir) {
@@ -68,6 +69,29 @@ await checkResourceHref('assets/js/department-directory.js');
 await checkResourceHref('assets/css/department-directory.css');
 await checkResourceHref('assets/images/unit-icons.svg');
 const organization=JSON.parse((await readFile(join(root,'data/organization.json'),'utf8')).replace(/^\uFEFF/,''));
+const formContext={window:{},URL};
+runInNewContext(await readFile(join(root,'assets/js/data-service.js'),'utf8'),formContext);
+const formRouting=formContext.window.MedData;
+for(const [key,topic] of Object.entries(formRouting.formTopics)){
+  const href=formRouting.formDirectoryHref(key);
+  await checkResourceHref(href);
+  if(topic.unit)assert.ok(departmentUnits.some(unit=>unit.id===topic.unit),'Form unit exists: '+key);
+  if(topic.legacy)assert.equal(formRouting.siteFormHref(formRouting.formSource(topic.legacy)),href,'Legacy form route: '+key);
+}
+for(const collection of [catalog,departmentUnits,organization,
+    JSON.parse((await readFile(join(root,'data/news.json'),'utf8')).replace(/^\uFEFF/,''))]){
+  function checkFormLinks(value) {
+    if(!value||typeof value!=='object')return;
+    if(typeof value.href==='string'){
+      assert.equal(formRouting.siteFormHref(value.href),value.href,'Primary form link must point to this site: '+value.href);
+      const topic=new URL(value.href,'https://local.invalid/').searchParams.get('topic');
+      if(value.href.startsWith('content-page.html?page=downloads')&&topic)
+        assert.ok(Object.hasOwn(formRouting.formTopics,topic),'Form category exists: '+topic);
+    }
+    for(const child of Object.values(value))checkFormLinks(child);
+  }
+  checkFormLinks(collection);
+}
 await checkResourceHref(organization.image);
 const organizationUnits=organization.affiliated.flatMap(n=>[n.unit_id,...n.children.filter(c=>c.unit_id).map(c=>c.unit_id)]);
 assert.equal(organization.affiliated.length,7,'Seven direct affiliated units');

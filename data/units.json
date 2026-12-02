@@ -50,7 +50,7 @@
         "resource_links":  [
                                {
                                    "label":  "研究相關表單",
-                                   "href":  "https://depart.femh.org.tw/medresearch/ResearchTable.html",
+                                   "href":  "content-page.html?page=downloads&topic=research",
                                    "note":  "原醫研部官網公開入口"
                                },
                                {
@@ -138,7 +138,7 @@
                                },
                                {
                                    "label":  "共同研究室表單",
-                                   "href":  "https://depart.femh.org.tw/medresearch/CoreLabTable.html",
+                                   "href":  "content-page.html?page=downloads&topic=core-lab",
                                    "note":  "原醫研部官網公開入口"
                                }
                            ],
@@ -220,12 +220,12 @@
         "resource_links":  [
                                {
                                    "label":  "動物實驗相關表單",
-                                   "href":  "https://depart.femh.org.tw/medresearch/AnimalTable.html",
+                                   "href":  "content-page.html?page=downloads&topic=animal",
                                    "note":  "原醫研部官網公開入口"
                                },
                                {
                                    "label":  "研究相關表單",
-                                   "href":  "https://depart.femh.org.tw/medresearch/ResearchTable.html",
+                                   "href":  "content-page.html?page=downloads&topic=research",
                                    "note":  "醫研部共用研究表單"
                                }
                            ],
@@ -351,12 +351,12 @@
         "resource_links":  [
                                {
                                    "label":  "臨床試驗相關表單",
-                                   "href":  "https://depart.femh.org.tw/medresearch/ClinicalTable.html",
+                                   "href":  "content-page.html?page=downloads&topic=clinical-trial",
                                    "note":  "原醫研部官網公開入口"
                                },
                                {
                                    "label":  "研究相關表單",
-                                   "href":  "https://depart.femh.org.tw/medresearch/ResearchTable.html",
+                                   "href":  "content-page.html?page=downloads&topic=research",
                                    "note":  "醫研部共用研究表單"
                                }
                            ],

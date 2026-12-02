@@ -156,7 +156,7 @@
       ],
       "source_note": "原頁列有組織章程（2022-11-21 修訂）、案件處理與教育課程等規定及通報管道。現行版本與受理方式請依原官網確認。",
       "resource_links": [
-        { "label": "學術倫理表單", "href": "https://depart.femh.org.tw/medresearch/EthicsTable.html" }
+        { "label": "學術倫理表單", "href": "content-page.html?page=downloads&topic=ethics" }
       ],
       "status": "active",
       "visibility": "public",
@@ -259,7 +259,7 @@
       ],
       "source_note": "依原頁「IACUC 的管理精神」整理；原頁另有成員名單，現任成員、申請方式與規範請洽原單位確認。",
       "resource_links": [
-        { "label": "動物實驗室相關表單", "href": "https://depart.femh.org.tw/medresearch/AnimalTable.html" }
+        { "label": "動物實驗室相關表單", "href": "content-page.html?page=downloads&topic=animal" }
       ],
       "status": "active",
       "visibility": "public",
@@ -314,7 +314,7 @@
       ],
       "source_note": "依原頁組織章程（2021-03-26 修訂）摘要；本頁不取代現行法規、院內作業規範或正式申請程序。",
       "resource_links": [
-        { "label": "生物安全申請表單", "href": "https://depart.femh.org.tw/medresearch/BiosafeTable.html" }
+        { "label": "生物安全申請表單", "href": "content-page.html?page=downloads&topic=biosafety" }
       ],
       "status": "active",
       "visibility": "public",
