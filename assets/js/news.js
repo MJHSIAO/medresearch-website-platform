@@ -2,7 +2,8 @@
   'use strict';
   const D = window.MedData;
   const root = () => document.body.dataset.root || '.';
-  let visibleCount = 4;
+  const pageSize = 6;
+  let visibleCount = pageSize;
 
   async function renderList() {
     const list = document.getElementById('news-results');
@@ -28,7 +29,7 @@
     if ([...status.options].some(option => option.value === params.get('status'))) status.value = params.get('status');
 
     function update(reset = true) {
-      if (reset) visibleCount = 4;
+      if (reset) visibleCount = pageSize;
       const term = keyword.value.trim().toLowerCase();
       const filtered = publicItems.filter((item) => {
         const haystack = `${item.title} ${item.summary} ${item.category}`.toLowerCase();
@@ -39,7 +40,7 @@
       list.innerHTML = filtered.slice(0, visibleCount).map((item) => window.MedUI.newsCard(item, units)).join('') || '<div class="empty-state"><h2>沒有符合條件的消息</h2><p>請調整關鍵字或篩選條件。</p></div>';
       const more = document.getElementById('load-more');
       more.hidden = filtered.length <= visibleCount;
-      more.onclick = () => { visibleCount += 4; update(false); };
+      more.onclick = () => { visibleCount += pageSize; update(false); };
     }
     [keyword, unit, category, year, status].forEach((control) => control.addEventListener(control === keyword ? 'input' : 'change', () => update(true)));
     document.getElementById('clear-filters').addEventListener('click', () => {

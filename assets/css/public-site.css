@@ -94,6 +94,7 @@
 .unit-network-list a:hover, .unit-network-list a:focus-visible { background: rgba(255,255,255,0.12); }
 /* NEWS-MEDIA */
 .news-card { display: flex; min-height: 100%; flex-direction: column; }
+#news-results > .empty-state { grid-column: 1 / -1; }
 .news-card > .card-meta:last-child { margin-top: auto; padding-top: 1rem; }
 .news-card-media { display: grid; width: 100%; aspect-ratio: 16 / 9; margin-bottom: 1rem; place-items: center; overflow: hidden; border-radius: 0.75rem; background: var(--green-100); }
 .news-card-media img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
