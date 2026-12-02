@@ -11,6 +11,18 @@
     ['introduction', '單位介紹', 5000],
     ['responsibilities', '主要任務（每行一項）', null],
   ];
+  const supervisedGroups = [
+    {key:'members', title:'委員／成員', add:'新增成員', limit:80, fields:[
+      ['name','公開姓名',100,true], ['role','職稱或委員身分',160],
+      ['bio','公開介紹',2000,false,true], ['href','公開介紹連結',2048],
+    ]},
+    {key:'supplementary', title:'補充區塊', add:'新增補充區塊', limit:12, fields:[
+      ['title','標題',120,true], ['text','內容',4000,true,true],
+    ]},
+    {key:'resource_links', title:'相關連結', add:'新增相關連結', limit:30, fields:[
+      ['label','連結名稱',150,true], ['href','公開網址或本站相對路徑',2048,true],
+    ]},
+  ];
   const esc = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const message = (text, error=false) => {status.textContent=text;status.className=error?'status-message error':'status-message';status.hidden=!text;};
   async function api(path, method='GET', data, extraHeaders={}) {
@@ -95,11 +107,47 @@
         const value=key==='responsibilities' ? item[key].join('\n') : item[key];
         return `<label>${label}<textarea name="${key}" required rows="${key==='summary'?3:6}" ${max?`maxlength="${max}"`:''}>${esc(value)}</textarea></label>`;
       }).join('');
-      workspace.innerHTML=`<h2>${esc(item.label)}</h2><form id="supervised-editor">${fields}<p>主要任務可填 1–20 項，每項最多 500 字。</p><button type="submit">儲存介紹</button></form><div id="supervised-actions" class="actions"></div>`;
+      workspace.innerHTML=`<h2>${esc(item.label)}</h2><form id="supervised-editor">${fields}<p>主要任務可填 1–20 項，每項最多 500 字。</p><div data-supervised-groups></div><button type="submit">儲存介紹</button></form><div id="supervised-actions" class="actions"></div>`;
       const form=document.getElementById('supervised-editor');
+      const groups=form.querySelector('[data-supervised-groups]');
+      for(const group of supervisedGroups){
+        const area=document.createElement('fieldset');
+        area.innerHTML=`<legend>${group.title}</legend><div data-rows></div><button type="button" class="button">${group.add}</button>`;
+        const rows=area.querySelector('[data-rows]');
+        const add=area.querySelector('button');
+        const updateLimit=()=>{add.disabled=rows.children.length>=group.limit;};
+        const addRow=(record={},focus=false)=>{
+          const row=document.createElement('fieldset');
+          row.className='supervised-edit-row';
+          row.innerHTML=`<legend>${group.title}項目</legend>${group.fields.map(([key,label,max,required,multiline])=>{
+            const attrs=`data-supervised-field="${key}" maxlength="${max}" ${required?'required':''}`;
+            const value=esc(record[key]||'');
+            return `<label>${label}${multiline?`<textarea ${attrs} rows="3">${value}</textarea>`:`<input ${attrs} type="text" value="${value}">`}</label>`;
+          }).join('')}<button type="button" class="button">移除此項</button>`;
+          row.querySelector('button').onclick=()=>{
+            const next=row.nextElementSibling||row.previousElementSibling;
+            row.remove();
+            updateLimit();
+            (next?.querySelector('input')||add).focus();
+          };
+          rows.append(row);
+          updateLimit();
+          if(focus)row.querySelector('input').focus();
+        };
+        for(const record of item[group.key]||[])addRow(record);
+        add.onclick=()=>addRow({},true);
+        area.dataset.group=group.key;
+        groups.append(area);
+      }
       submit(form,async()=>{
         const value=Object.fromEntries(supervisedFields.map(([key])=>[key,form.elements[key].value.trim()]));
         value.responsibilities=value.responsibilities.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+        for(const group of supervisedGroups){
+          const rows=groups.querySelector(`[data-group="${group.key}"] [data-rows]`);
+          value[group.key]=[...rows.children].map(row=>Object.fromEntries(
+            [...row.querySelectorAll('[data-supervised-field]')].map(input=>[input.dataset.supervisedField,input.value.trim()])
+          ));
+        }
         const result=await api(`manage/content/supervised/${encodeURIComponent(item.id)}`,'PUT',{value,revision:entry.revision});
         if(!views.isCurrent(serial))return;
         message('已儲存督導單位介紹。公開頁面重新載入後會顯示更新。');
@@ -108,7 +156,7 @@
       const actions=document.getElementById('supervised-actions');
       button('返回列表',()=>list(kind),actions);
       button('查看歷史版本',()=>showHistory(kind,entry),actions);
-      decorate('編輯督導單位','請填寫可公開的內容。已公開的介紹在儲存後更新。');
+      decorate('編輯督導單位','請填寫經確認可公開的內容。已公開的介紹在儲存後更新。');
       return;
     }
     if(['documents','news','people'].includes(kind)&&!window.MedFilePicker){

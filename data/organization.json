@@ -155,6 +155,9 @@
         "辦理其他與學術倫理相關事項。"
       ],
       "source_note": "原頁列有組織章程（2022-11-21 修訂）、案件處理與教育課程等規定及通報管道。現行版本與受理方式請依原官網確認。",
+      "resource_links": [
+        { "label": "學術倫理表單", "href": "https://depart.femh.org.tw/medresearch/EthicsTable.html" }
+      ],
       "status": "active",
       "visibility": "public",
       "source_url": "https://depart.femh.org.tw/medresearch/ReseachEthics.html",
@@ -203,6 +206,10 @@
         "支援諮議委員會運作，受理保護業務諮詢、申訴及建議。"
       ],
       "source_note": "原頁提供中心介紹、任務、成員、相關法規與原網入口；聯絡窗口及現行受理方式請由原官網核對。",
+      "resource_links": [
+        { "label": "受試者保護中心網站", "href": "https://www.femh-hrpc.tw/" },
+        { "label": "人體試驗審議委員會法規查詢", "href": "https://www.femh-irb.org/index.php/regulations" }
+      ],
       "status": "active",
       "visibility": "public",
       "source_url": "https://depart.femh.org.tw/medresearch/RecipCenter.html",
@@ -251,6 +258,9 @@
         "透過計畫通過後審查（PAM）監督執行符合規範。"
       ],
       "source_note": "依原頁「IACUC 的管理精神」整理；原頁另有成員名單，現任成員、申請方式與規範請洽原單位確認。",
+      "resource_links": [
+        { "label": "動物實驗室相關表單", "href": "https://depart.femh.org.tw/medresearch/AnimalTable.html" }
+      ],
       "status": "active",
       "visibility": "public",
       "source_url": "https://depart.femh.org.tw/medresearch/Animal.html",
@@ -272,7 +282,7 @@
         "依原官網公開介紹，監督人體生物資料庫的管理與運作。",
         "倫理委員會的組織及運作細節，請查閱原站所列組織章程。"
       ],
-      "source_note": "原站督導選單使用「人體生物資料庫倫理委員會」，連入頁面標題為「人體生物資料庫」。本示範保留來源差異，不將資料庫的服務、成員或研究成果當作倫理委員會內容。",
+      "source_note": "原站督導選單連到人體生物資料庫介紹。原頁的服務、成員及研究成果屬於資料庫；倫理委員會的現任名單待院方確認。",
       "resource_links": [
         {
           "label": "倫理委員會組織章程（PDF）",
@@ -303,6 +313,9 @@
         "處理、調查與報告實驗室生物安全意外事件。"
       ],
       "source_note": "依原頁組織章程（2021-03-26 修訂）摘要；本頁不取代現行法規、院內作業規範或正式申請程序。",
+      "resource_links": [
+        { "label": "生物安全申請表單", "href": "https://depart.femh.org.tw/medresearch/BiosafeTable.html" }
+      ],
       "status": "active",
       "visibility": "public",
       "source_url": "https://depart.femh.org.tw/medresearch/BioSafe.html",

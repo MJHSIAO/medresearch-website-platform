@@ -6,7 +6,8 @@ import threading
 from pathlib import Path
 from contextlib import contextmanager
 
-SUPERVISED_FIELDS = ('summary', 'introduction', 'responsibilities')
+SUPERVISED_FIELDS = ('summary', 'introduction', 'responsibilities',
+                     'members', 'supplementary', 'resource_links')
 
 
 class Store:

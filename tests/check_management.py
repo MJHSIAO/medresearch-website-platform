@@ -53,13 +53,24 @@ def main():
         items = a.get(supervised_route).json()['items']
         assert [item['value']['id'] for item in items] == [first]
         entry = items[0]
-        edits = {'summary': '督導授權同步測試', 'introduction': '單位介紹測試', 'responsibilities': ['工作項目']}
+        edits = {'summary': '督導授權同步測試', 'introduction': '單位介紹測試', 'responsibilities': ['工作項目'],
+                 'members': [{'name': '示意委員甲', 'role': '示意召集人', 'bio': '示意內容', 'href': ''}],
+                 'supplementary': [{'title': '示意章程', 'text': '示意內容'}],
+                 'resource_links': [{'label': '示意資料', 'href': 'https://example.test/guide'}]}
         payload = {'value': edits, 'revision': entry['revision']}
         assert a.put(f'{supervised_route}/{second}', json=payload).status_code == 403
         missing_csrf = {'x-csrf-token': ''}
         assert a.put(f'{supervised_route}/{first}', json=payload, headers=missing_csrf).status_code == 403
         assert a.put(f'{supervised_route}/{first}', json={**payload, 'value': {**edits, 'visibility': 'internal'}}).status_code == 422
         assert a.put(f'{supervised_route}/{first}', json={**payload, 'value': {**edits, 'responsibilities': ['<script>']}}).status_code == 422
+        for invalid in (
+            {'members': [{'name': '', 'role': '委員'}]},
+            {'members': [{'name': '示意委員', 'href': 'javascript:alert(1)'}]},
+            {'members': [{'name': '示意委員', 'private_email': 'example@example.test'}]},
+            {'resource_links': [{'label': '錯誤連結', 'href': 'https://user:pass@example.test/'}]},
+            {'resource_links': [{'label': '錯誤連結', 'href': '../admin'}]},
+        ):
+            assert a.put(f'{supervised_route}/{first}', json={**payload, 'value': {**edits, **invalid}}).status_code == 422
         assert a.put(f'{supervised_route}/{first}', json=payload).status_code == 200
         assert a.put(f'{supervised_route}/{first}', json=payload).status_code == 409
         chart = TestClient(app).get('/data/organization.json').json()
@@ -67,6 +78,13 @@ def main():
         assert all(public_item[key] == val for key, val in edits.items())
         assert public_item['rect'] == entry['value']['rect'] and public_item['source_url'] == entry['value']['source_url']
         assert 'supervised_units' not in public_item
+        latest = a.get(supervised_route).json()['items'][0]
+        legacy_value = {key: edits[key] for key in ('summary', 'introduction', 'responsibilities')}
+        saved = a.put(f'{supervised_route}/{first}', json={'value': legacy_value, 'revision': latest['revision']})
+        assert saved.status_code == 200 and saved.json()['value']['members'] == edits['members']
+        cleared = a.put(f'{supervised_route}/{first}', json={'value': {**legacy_value, 'members': []},
+                                                           'revision': saved.json()['revision']})
+        assert cleared.status_code == 200 and cleared.json()['value']['members'] == []
         assert TestClient(app).get('/data/supervised.json').status_code == 404
         chart['supervised'] += [
             {**public_item, 'id': 'internal-probe', 'visibility': 'internal'},

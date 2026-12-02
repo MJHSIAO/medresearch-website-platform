@@ -24,7 +24,17 @@ for(const n of chart.supervised){
  const detail=await context('?supervised='+n.id).window.MedDepartmentDirectory.prepare({id:'governance',groups:[]});
  assert.equal(detail.title,n.label);
  assert.equal(detail.groups[0].cards[1].items.length,n.responsibilities.length);
+ assert.ok(!detail.groups.some(group=>group.id==='supervised-members'),'Skip empty member section');
 }
+const preview=chart.supervised[0];
+preview.members=[{name:'示意委員',role:'示意職稱',bio:'示意介紹',href:'https://example.test/bio'}];
+preview.supplementary=[{title:'示意章程',text:'示意內容'}];
+const withMembers=await context('?supervised='+preview.id).window.MedDepartmentDirectory.prepare({id:'governance',groups:[]});
+assert.equal(withMembers.groups.find(group=>group.id==='supervised-members').cards[0].actions[0].href,'https://example.test/bio');
+assert.equal(withMembers.groups.find(group=>group.id==='supervised-supplementary').cards[0].title,'示意章程');
+assert.equal(withMembers.groups.find(group=>group.id==='supervised-source').cards[0].anchor_id,'governance-card-2-1');
+delete preview.members;
+delete preview.supplementary;
 // Test pointer behaviour independently of browser timing and screen dimensions.
 const handlers={},classes=new Set(),captured=new Set();
 const region={classList:{add:(...s)=>s.forEach(x=>classes.add(x)),remove:s=>classes.delete(s),toggle:(s,b)=>b?classes.add(s):classes.delete(s)},scrollLeft:0,scrollTop:0,addEventListener:(name,fn)=>{handlers[name]=fn;},hasPointerCapture:id=>captured.has(id),setPointerCapture:id=>captured.add(id),releasePointerCapture:id=>captured.delete(id)};

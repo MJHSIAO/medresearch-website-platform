@@ -16,7 +16,12 @@
       body: text([unit.full_description, unit.purpose, unit.goals, unit.services, unit.research_fields]),
       href: unitHref(unit), newTab: true
     }));
-    for(const entry of (organization.supervised||[]).filter(n=>D.isPublic(n)&&n.status==='active'))entries.push({type:'督導單位',title:entry.label,summary:entry.summary,body:text([entry.introduction,entry.responsibilities]),href:`${root()}/content-page.html?page=governance&supervised=${encodeURIComponent(entry.id)}`});
+    for(const entry of (organization.supervised||[]).filter(n=>D.isPublic(n)&&n.status==='active'))entries.push({type:'督導單位',title:entry.label,summary:entry.summary,body:text([
+      entry.introduction,entry.responsibilities,
+      (entry.members||[]).map(({name,role,bio})=>[name,role,bio]),
+      (entry.supplementary||[]).map(({title,text})=>[title,text]),
+      (entry.resource_links||[]).map(({label})=>label),
+    ]),href:`${root()}/content-page.html?page=governance&supervised=${encodeURIComponent(entry.id)}`});
     for (const unit of publicUnits) {
       for (const section of unit.special_sections || []) {
         entries.push({type: '單位資訊', title: `${unit.name}｜${section.title}`, summary: section.intro,

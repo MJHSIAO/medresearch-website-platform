@@ -18,7 +18,7 @@
     function newsTable(items){return table(['消息內容','所屬單位','狀態','更新日期',''],newsRows(items));}
     const auditFields = {
       name:'名稱',title:'標題',summary:'摘要',short_name:'單位簡稱',short_description:'單位摘要',
-      responsibilities:'主要任務',supervised_units:'督導單位介紹編輯授權',
+      responsibilities:'主要任務',supervised_units:'督導單位介紹編輯授權',supplementary:'補充區塊',resource_links:'相關連結',
       full_description:'完整介紹',purpose:'宗旨',description:'說明',bio:'簡介',profile:'個人介紹',
       enabled:'啟用個人介紹',photo_href:'照片',profile_href:'公開介紹連結',department_group:'本部顯示區域',
       education:'學歷',positions:'現職',experience:'經歷',english_name:'英文姓名／學位',
@@ -217,7 +217,7 @@
       const result=await getContent(id);if(serial!==ticket)return;entries=result;
       if(id==='supervised'){
         const rows=entries.map(({value},index)=>`<tr><td>${e(value.label)}</td><td>${e(value.summary)}</td><td>${editButton(id,index)}</td></tr>`).join('');
-        frame('督導單位介紹','編輯獲授權的單位摘要、介紹與主要任務。',`<section class="panel">${table(['督導單位','摘要',''],rows)}</section>`);
+        frame('督導單位介紹','維護獲授權單位的公開介紹、委員／成員與相關資源。',`<section class="panel">${table(['督導單位','摘要',''],rows)}</section>`);
       }
       else if(id==='documents'){entries.sort(timeSort);showDocuments();}
       else if(id==='news'){entries.sort(timeSort);showNews();}

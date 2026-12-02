@@ -106,6 +106,39 @@ def supervised_text(value):
     ):
         raise HTTPException(422, '主要任務請填寫 1–20 項，每項最多 500 字')
     result['responsibilities'] = [task.strip() for task in tasks]
+    for key, label, maximum, fields in (
+        ('members', '委員／成員', 80, {'name': (100, True), 'role': (160, False), 'bio': (2000, False), 'href': (2048, False)}),
+        ('supplementary', '補充區塊', 12, {'title': (120, True), 'text': (4000, True)}),
+        ('resource_links', '相關連結', 30, {'label': (150, True), 'href': (2048, True)}),
+    ):
+        if key not in value:
+            continue
+        rows = value[key]
+        if not isinstance(rows, list) or len(rows) > maximum:
+            raise HTTPException(422, f'{label}最多 {maximum} 筆')
+        result[key] = []
+        for row in rows:
+            if not isinstance(row, dict) or row.keys() - fields.keys():
+                raise HTTPException(422, f'{label}欄位格式不正確')
+            item = {}
+            for field, (limit, required) in fields.items():
+                text = row.get(field, '')
+                if not isinstance(text, str) or len(text.strip()) > limit or (required and not text.strip()):
+                    raise HTTPException(422, f'{label}有必填欄位空白或超過字數上限')
+                item[field] = text.strip()
+            if item.get('href'):
+                link = item['href']
+                try:
+                    url = urlsplit(link)
+                except ValueError:
+                    raise HTTPException(422, '請輸入有效的公開連結')
+                decoded = unquote(url.path)
+                if (re.search(r'[\x00-\x20\\<>"\x27]', link) or url.username is not None
+                    or (url.scheme and (url.scheme not in {'http', 'https'} or not url.hostname))
+                    or (not url.scheme and (url.netloc or decoded.startswith(('/', '\\'))
+                                            or '\\' in decoded or '..' in decoded.split('/') or not decoded))):
+                    raise HTTPException(422, '請輸入公開 HTTP／HTTPS 網址或本站相對路徑')
+            result[key].append(item)
     validate(result)
     return result
 
@@ -290,7 +323,7 @@ def install(app, runtime, store):
             if not old:
                 raise HTTPException(404, '找不到督導單位')
             if value.keys() - set(SUPERVISED_FIELDS):
-                raise HTTPException(422, '只可修改摘要、單位介紹與主要任務')
+                raise HTTPException(422, '此欄位不屬於督導介紹可編輯範圍')
             value = supervised_text(value)
         value = copy.deepcopy(value)
         if old:
@@ -420,7 +453,7 @@ def install(app, runtime, store):
         elif kind == 'supervised':
             saved = state['content'].setdefault(kind, [])
             saved[:] = [item for item in saved if item['id'] != identifier]
-            saved.append({key: value[key] for key in ('id', *SUPERVISED_FIELDS, 'updated_at')})
+            saved.append({key: value[key] for key in ('id', *SUPERVISED_FIELDS, 'updated_at') if key in value})
         else:
             state['content'][kind] = [value if i['id'] == identifier else i for i in items] if old else items + [value]
         if kind == 'people':
