@@ -35,7 +35,7 @@
     }));
     return {...page,title:entry.label,eyebrow:'Research Governance',summary:entry.summary,source_url:entry.source_url,source_checked_at:entry.source_checked_at,groups:[
       {id:'supervised-introduction',title:'單位介紹',layout:'supervised-detail',cards:[{title:'定位與宗旨',text:entry.introduction,actions:[]},{title:'主要任務',items:entry.responsibilities,actions:[]}]},
-      ...(members.length?[{id:'supervised-members',title:'委員與成員',layout:'supervised-detail',cards:members}]:[]),
+      ...(members.length?[{id:'supervised-members',title:'委員與成員',layout:'unit-members',cards:members}]:[]),
       ...(supplementary.length?[{id:'supervised-supplementary',title:'補充資訊',layout:'supervised-detail',cards:supplementary}]:[]),
       {id:'supervised-source',title:'相關資訊與來源',layout:'supervised-detail',cards:[{title:'公開資訊',anchor_id:'governance-card-2-1',text:entry.source_note+' 原頁更新：'+entry.source_updated_at+'；本次查核：'+entry.source_checked_at+'。',actions:[{label:'查看原官網',href:entry.source_url},...(entry.resource_links||[])]},{title:'繼續瀏覽',anchor_id:'governance-card-2-2',text:'返回督導單位列表，或查看醫學研究部的組織與隸屬單位。',actions:[{label:'督導單位列表',href:url('governance')},{label:'返回部門介紹',href:url('department-about','#department-supervised')}]}]}
     ]};

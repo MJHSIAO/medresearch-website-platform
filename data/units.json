@@ -51,7 +51,7 @@
                                {
                                    "label":  "研究相關表單",
                                    "href":  "content-page.html?page=downloads&topic=research",
-                                   "note":  "原醫研部官網公開入口"
+                                   "note":  "查看本站文件表單"
                                },
                                {
                                    "label":  "學術研發室院內網站",
@@ -139,7 +139,7 @@
                                {
                                    "label":  "共同研究室表單",
                                    "href":  "content-page.html?page=downloads&topic=core-lab",
-                                   "note":  "原醫研部官網公開入口"
+                                   "note":  "查看本站文件表單"
                                }
                            ],
         "special_sections":  [
@@ -221,7 +221,7 @@
                                {
                                    "label":  "動物實驗相關表單",
                                    "href":  "content-page.html?page=downloads&topic=animal",
-                                   "note":  "原醫研部官網公開入口"
+                                   "note":  "查看本站文件表單"
                                },
                                {
                                    "label":  "研究相關表單",
@@ -352,7 +352,7 @@
                                {
                                    "label":  "臨床試驗相關表單",
                                    "href":  "content-page.html?page=downloads&topic=clinical-trial",
-                                   "note":  "原醫研部官網公開入口"
+                                   "note":  "查看本站文件表單"
                                },
                                {
                                    "label":  "研究相關表單",

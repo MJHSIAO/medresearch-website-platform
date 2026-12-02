@@ -47,6 +47,11 @@
         normalized.label='查看研究諮詢申請文件';
       if(normalized.href!==value.href&&normalized.href===formDirectoryHref('research')&&value.label==='開啟官方 PDF')
         normalized.label='查看學術研發室文件表單';
+      if (normalized.note === '原醫研部官網公開入口' && typeof normalized.href === 'string' &&
+          normalized.href.startsWith(formDirectoryHref()) &&
+          /^(?:&|#|$)/.test(normalized.href.slice(formDirectoryHref().length))) {
+        normalized.note = '查看本站文件表單';
+      }
       return normalized;
     }
     return value;

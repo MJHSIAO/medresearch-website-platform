@@ -99,9 +99,80 @@
     button('返回舊消息列表',legacyNews);
     decorate('匯入舊消息','核對內容後保存為伺服器草稿。');
   }
+  function editSupervisedMembers(area, records, group, fieldMarkup, bindMemberDrag) {
+    area.innerHTML=`<legend>${group.title}</legend><p>拖曳或使用上下移按鈕調整順序，再按「儲存介紹」。</p><p role="status" data-member-status></p><ol data-rows class="supervised-members"></ol><button type="button" class="button" data-member-add>${group.add}</button>`;
+    const rows=area.querySelector('[data-rows]');
+    const add=area.querySelector('[data-member-add]');
+    const status=area.querySelector('[data-member-status]');
+    let nextId=0;
+    function refresh() {
+      const count=rows.children.length;
+      [...rows.children].forEach((row,index)=>{
+        row.querySelector('[data-position]').textContent=index+1;
+        row.querySelector('[data-up]').disabled=index===0;
+        row.querySelector('[data-down]').disabled=index===count-1;
+      });
+      add.disabled=count>=group.limit;
+    }
+    function move(row,target,control) {
+      if(!target||row===target)return;
+      const entries=[...rows.children];
+      const index=entries.indexOf(target);
+      if(entries.indexOf(row)<index)target.after(row);
+      else target.before(row);
+      refresh();
+      const name=row.querySelector('[data-name]').textContent;
+      status.textContent=`${name}已移到第 ${index+1} 位，請儲存介紹。`;
+      (control?.disabled ? row.querySelector(control.hasAttribute('data-up')?'[data-down]':'[data-up]') : control||row.querySelector('[data-drag]')).focus();
+    }
+    function addRow(record={}, focus=false) {
+      const row=document.createElement('li');
+      const editorId=`supervised-member-fields-${++nextId}`;
+      row.dataset.memberRow='';
+      row.innerHTML=`<div class="supervised-member-line"><div class="member-position"><button type="button" class="drag-handle" data-drag>⠿</button><span data-position></span></div><div class="supervised-member-name"><strong data-name></strong><span data-role></span></div><div class="personnel-actions"><button type="button" class="edit-button" data-up>↑ 上移</button><button type="button" class="edit-button" data-down>↓ 下移</button><button type="button" class="edit-button" data-member-edit aria-expanded="false" aria-controls="${editorId}">編輯</button></div></div><div id="${editorId}" class="supervised-member-fields" hidden>${fieldMarkup(group,record)}<button type="button" class="edit-button danger-text" data-member-remove>移除此成員</button></div>`;
+      const nameField=row.querySelector('[data-supervised-field="name"]');
+      const roleField=row.querySelector('[data-supervised-field="role"]');
+      const editor=row.querySelector('.supervised-member-fields');
+      const editButton=row.querySelector('[data-member-edit]');
+      function updateSummary() {
+        const name=nameField.value.trim()||'新成員';
+        row.querySelector('[data-name]').textContent=name;
+        row.querySelector('[data-role]').textContent=roleField.value.trim();
+        for(const [selector,label] of [['[data-drag]','拖曳調整'],['[data-up]','上移'],['[data-down]','下移']]) {
+          row.querySelector(selector).setAttribute('aria-label',label+name);
+        }
+        editButton.setAttribute('aria-label','編輯'+name);
+      }
+      function toggle(open) {
+        editor.hidden=!open;
+        editButton.setAttribute('aria-expanded',String(open));
+      }
+      row.addEventListener('input',updateSummary);
+      row.addEventListener('invalid',()=>toggle(true),true);
+      row.querySelector('[data-up]').onclick=event=>move(row,row.previousElementSibling,event.currentTarget);
+      row.querySelector('[data-down]').onclick=event=>move(row,row.nextElementSibling,event.currentTarget);
+      editButton.onclick=()=>{const open=editor.hidden;toggle(open);if(open)nameField.focus();};
+      row.querySelector('[data-member-remove]').onclick=()=>{
+        const next=row.nextElementSibling||row.previousElementSibling;
+        row.remove();
+        refresh();
+        status.textContent='已移除此成員，請儲存介紹。';
+        (next?.querySelector('[data-member-edit]')||add).focus();
+      };
+      updateSummary();
+      rows.append(row);
+      if(focus){refresh();toggle(true);nameField.focus();}
+    }
+    records.forEach(record=>addRow(record));
+    refresh();
+    add.onclick=()=>addRow({},true);
+    bindMemberDrag(rows,'[data-member-row]',move);
+  }
   async function edit(kind,entry){
     const serial=formRoute(kind);
     if(kind==='supervised'){
+      const {bindMemberDrag}=await views.loadPersonnel();
+      if(!views.isCurrent(serial))return;
       const item=entry.value;
       const fields=supervisedFields.map(([key,label,max])=>{
         const value=key==='responsibilities' ? item[key].join('\n') : item[key];
@@ -110,8 +181,19 @@
       workspace.innerHTML=`<h2>${esc(item.label)}</h2><form id="supervised-editor">${fields}<p>主要任務可填 1–20 項，每項最多 500 字。</p><div data-supervised-groups></div><button type="submit">儲存介紹</button></form><div id="supervised-actions" class="actions"></div>`;
       const form=document.getElementById('supervised-editor');
       const groups=form.querySelector('[data-supervised-groups]');
+      const fieldMarkup=(group,record)=>group.fields.map(([key,label,max,required,multiline])=>{
+        const attrs=`data-supervised-field="${key}" maxlength="${max}" ${required?'required':''}`;
+        const value=esc(record[key]||'');
+        return `<label>${label}${multiline?`<textarea ${attrs} rows="3">${value}</textarea>`:`<input ${attrs} type="text" value="${value}">`}</label>`;
+      }).join('');
       for(const group of supervisedGroups){
         const area=document.createElement('fieldset');
+        area.dataset.group=group.key;
+        groups.append(area);
+        if(group.key==='members'){
+          editSupervisedMembers(area,item.members||[],group,fieldMarkup,bindMemberDrag);
+          continue;
+        }
         area.innerHTML=`<legend>${group.title}</legend><div data-rows></div><button type="button" class="button">${group.add}</button>`;
         const rows=area.querySelector('[data-rows]');
         const add=area.querySelector('button');
@@ -119,11 +201,7 @@
         const addRow=(record={},focus=false)=>{
           const row=document.createElement('fieldset');
           row.className='supervised-edit-row';
-          row.innerHTML=`<legend>${group.title}項目</legend>${group.fields.map(([key,label,max,required,multiline])=>{
-            const attrs=`data-supervised-field="${key}" maxlength="${max}" ${required?'required':''}`;
-            const value=esc(record[key]||'');
-            return `<label>${label}${multiline?`<textarea ${attrs} rows="3">${value}</textarea>`:`<input ${attrs} type="text" value="${value}">`}</label>`;
-          }).join('')}<button type="button" class="button">移除此項</button>`;
+          row.innerHTML=`<legend>${group.title}項目</legend>${fieldMarkup(group,record)}<button type="button" class="button">移除此項</button>`;
           row.querySelector('button').onclick=()=>{
             const next=row.nextElementSibling||row.previousElementSibling;
             row.remove();
@@ -136,8 +214,6 @@
         };
         for(const record of item[group.key]||[])addRow(record);
         add.onclick=()=>addRow({},true);
-        area.dataset.group=group.key;
-        groups.append(area);
       }
       submit(form,async()=>{
         const value=Object.fromEntries(supervisedFields.map(([key])=>[key,form.elements[key].value.trim()]));

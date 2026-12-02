@@ -29,10 +29,45 @@
     });
   }
 
+  function bindMemberDrag(host, rowSelector, move, isBusy = () => false) {
+    let dragged;
+    const rowAt = event => document.elementFromPoint(event.clientX,event.clientY)?.closest(rowSelector);
+    function endDrag() {
+      dragged=null;
+      host.classList.remove('member-dragging');
+      host.querySelectorAll('.member-drop-target').forEach(row=>row.classList.remove('member-drop-target'));
+    }
+    host.addEventListener('pointerdown',event=>{
+      const handle=event.target.closest('[data-drag]');
+      if(!handle||isBusy()||event.button!==0||dragged)return;
+      event.preventDefault();
+      handle.focus();
+      handle.setPointerCapture(event.pointerId);
+      dragged={row:handle.closest(rowSelector),pointerId:event.pointerId,x:event.clientX,y:event.clientY,moved:false};
+      host.classList.add('member-dragging');
+    });
+    host.addEventListener('pointermove',event=>{
+      if(dragged?.pointerId!==event.pointerId)return;
+      dragged.moved ||= Math.hypot(event.clientX-dragged.x,event.clientY-dragged.y)>5;
+      const target=rowAt(event);
+      host.querySelectorAll(rowSelector).forEach(row=>row.classList.toggle('member-drop-target',dragged.moved&&row===target));
+    });
+    host.addEventListener('pointerup',event=>{
+      if(dragged?.pointerId!==event.pointerId)return;
+      const target=rowAt(event);
+      const drag=dragged;
+      endDrag();
+      if(drag.moved&&target&&host.contains(target)&&!isBusy())move(drag.row,target);
+    });
+    host.addEventListener('lostpointercapture',event=>{
+      if(dragged?.pointerId===event.pointerId)endDrag();
+    });
+  }
+
   async function mountPeople({session,api,shell,onEdit,onNew,message,isCurrent,base}) {
     let unitId = new URLSearchParams(location.search).get('unit');
     if (!session.units.some(unit=>unit.id===unitId)) unitId=session.units[0]?.id;
-    let items=[],revision='',saved=[],busy=false,loaded=false,loadTicket=0,dragged=null;
+    let items=[],revision='',saved=[],busy=false,loaded=false,loadTicket=0;
     const dirty=()=>items.map(entry=>entry.value.id).join('\n')!==saved.join('\n');
     shell.frame('單位成員','選擇單位後拖曳或使用上下移按鈕調整順序，再按「儲存順序」。','<div id="personnel-manager"></div>');
     const host=document.getElementById('personnel-manager');
@@ -89,26 +124,9 @@
       } catch(error) {if(active())message(error.message,true);}
       finally {if(active()){busy=false;render();if(control.hasAttribute('data-person-delete')){const next=items.find(entry=>entry.value.id===id)||items[Math.min(index,items.length-1)];const row=[...host.querySelectorAll('[data-person-id]')].find(node=>node.dataset.personId===next?.value.id);(row?.querySelector('[data-person-delete]')||host.querySelector('#people-unit'))?.focus();}else if(control.hasAttribute('data-reload'))host.querySelector('[data-reload]')?.focus();else if(control.hasAttribute('data-save'))host.querySelector('#people-unit')?.focus();}}
     });
-    function endDrag(){dragged=null;host.classList.remove('member-dragging');host.querySelectorAll('.member-drop-target').forEach(row=>row.classList.remove('member-drop-target'));}
-    host.addEventListener('pointerdown',event=>{
-      const handle=event.target.closest('[data-drag]');if(!handle||busy||event.button!==0)return;
-      event.preventDefault();handle.focus();handle.setPointerCapture(event.pointerId);
-      dragged={id:handle.closest('[data-person-id]').dataset.personId,x:event.clientX,y:event.clientY,moved:false};
-      host.classList.add('member-dragging');
-    });
-    host.addEventListener('pointermove',event=>{
-      if(!dragged)return;
-      dragged.moved ||= Math.hypot(event.clientX-dragged.x,event.clientY-dragged.y)>5;
-      const target=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-person-id]');
-      host.querySelectorAll('[data-person-id]').forEach(row=>row.classList.toggle('member-drop-target',dragged.moved&&row===target));
-    });
-    host.addEventListener('pointerup',event=>{
-      if(!dragged)return;
-      const target=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-person-id]');
-      const drag=dragged;endDrag();
-      if(drag.moved&&target&&host.contains(target))move(drag.id,items.findIndex(entry=>entry.value.id===target.dataset.personId));
-    });
-    host.addEventListener('pointercancel',endDrag);
+    bindMemberDrag(host, '[data-person-id]', (row,target) => {
+      move(row.dataset.personId,items.findIndex(entry=>entry.value.id===target.dataset.personId));
+    }, () => busy);
     await load();
   }
 
@@ -147,5 +165,5 @@
     });
     render();
   }
-  window.MedManagementPersonnel={mountPeople,mountGrants,grantRows};
+  window.MedManagementPersonnel={mountPeople,mountGrants,grantRows,bindMemberDrag};
 })();

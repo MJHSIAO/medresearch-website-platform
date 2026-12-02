@@ -77,9 +77,11 @@
 .unit-info-list { margin: 0; padding: 0; list-style: none; counter-reset: unit-info; }
 .unit-info-list li { position: relative; padding: 1rem 1rem 1rem 3.4rem; border-bottom: 1px solid var(--line); counter-increment: unit-info; }
 .unit-info-list li::before { position: absolute; left: 0; content: counter(unit-info, decimal-leading-zero); color: var(--green-600); font-weight: 900; }
-.unit-member-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; }
-.unit-member-card h3 { margin-top: 0; }
-.unit-member-mark { display: grid; width: 3rem; height: 3rem; place-items: center; border-radius: 50%; color: #fff; background: var(--green-800); font-weight: 900; }
+.unit-member-card { min-width: 0; overflow-wrap: anywhere; }
+.unit-member-card h3 { margin: 0; }
+.unit-member-card .unit-member-role { margin: .35rem 0 0; color: var(--green-800); font-weight: 700; }
+.unit-member-card .unit-member-bio { margin: .8rem 0 0; white-space: pre-line; }
+.unit-member-card .resource-action { margin-top: .8rem; }
 .unit-contact-list { margin: 1rem 0 0; }
 .unit-contact-list > div { display: grid; padding: 0.75rem 0; border-bottom: 1px solid rgba(255,255,255,0.2); grid-template-columns: 5rem minmax(0, 1fr); gap: 0.7rem; }
 .unit-contact-list dt { color: #b8d6cd; font-weight: 800; }

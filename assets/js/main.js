@@ -346,7 +346,12 @@
     }
   });
 
-  window.MedUI = { unitCard, unitIcon, newsCard, renderShell, assetUrl, setupPageNavigation };
+  function memberCard({name, role, bio, id, actions = ''}) {
+    const e = D.escapeHTML;
+    return `<article class="card unit-member-card"${id ? ` id="${e(id)}"` : ''}><h3>${e(name)}</h3>${role ? `<p class="unit-member-role">${e(role)}</p>` : ''}${bio ? `<p class="unit-member-bio">${e(bio)}</p>` : ''}${actions}</article>`;
+  }
+
+  window.MedUI = { unitCard, unitIcon, newsCard, memberCard, renderShell, assetUrl, setupPageNavigation };
 })();
 
 

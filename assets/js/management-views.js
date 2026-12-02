@@ -100,13 +100,17 @@
     }
     function showUnits(){frame('單位資料','維護授權範圍內的單位介紹、服務與聯絡資訊。',`<div class="unit-grid">${entries.map((entry,index)=>{const u=entry.value;return `<article class="unit-card"><div class="unit-card-top"><span class="unit-symbol${u.short_name?' unit-symbol-custom':''}">${e(u.short_name||u.name.slice(0,1))}</span>${badge(u.status)}</div><div><h2>${e(u.name)}</h2><p>${e(u.short_description||'')}</p></div><div class="unit-card-footer">${editButton('units',index)}${action('管理消息','news','arrow',false)}</div></article>`;}).join('')||'<p class="empty">目前沒有獲授權的單位。</p>'}</div>`);}
     let personnelLoading;
-    async function showPersonnel(kind,serial){
+    async function loadPersonnel(){
       if(!window.MedManagementPersonnel){
         if(!personnelLoading)personnelLoading=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=new URL('assets/js/management-personnel.js',base);script.onload=resolve;script.onerror=()=>{personnelLoading=null;script.remove();reject(Error('人員管理介面載入失敗，請重新整理。'));};document.head.append(script);});
         await personnelLoading;
       }
+      return window.MedManagementPersonnel;
+    }
+    async function showPersonnel(kind,serial){
+      const personnel=await loadPersonnel();
       if(serial!==ticket)return;
-      await window.MedManagementPersonnel[kind==='people'?'mountPeople':'mountGrants']({session,api,shell,onEdit,onNew,onGrant,message,base,isCurrent:()=>serial===ticket});
+      await personnel[kind==='people'?'mountPeople':'mountGrants']({session,api,shell,onEdit,onNew,onGrant,message,base,isCurrent:()=>serial===ticket});
     }
     function showDocuments(){frame('單位文件與表單','管理單位下載項目；對外文件顯示於所屬單位官網，院內文件僅登入後可查閱。',`<section class="panel">${table(['文件名稱','所屬單位／發布位置','類型／版本','狀態／範圍',''],entries.map((entry,index)=>{const d=entry.value;return `<tr><td>${e(d.title)}${d.is_demo?'（示意）':''}</td><td>${e(unitName(d.owner_unit_id))}<br><a href="${e(new URL(d.visibility==='internal'?'internal?unit='+encodeURIComponent(d.owner_unit_id)+'#internal-documents':d.owner_unit_id==='medresearch'?'content-page.html?page=downloads&unit=medresearch':'unit.html?unit='+encodeURIComponent(d.owner_unit_id)+'#unit-documents',base).href)}" target="_blank" rel="noopener">${d.visibility==='internal'?'院內專區':'單位文件下載'}</a></td><td>${e(d.category)} · ${e(d.version)}</td><td>${badge(d.status)}<br>${d.visibility==='internal'?'僅院內':'對外公開'}</td><td>${editButton('documents',index)}</td></tr>`;}).join(''))}</section>`,action('新增文件','new-documents'));}
     function showRecords(kind){frame(names[kind],'選擇要維護的內容，所有修改皆保存於伺服器。',`<section class="panel">${table(['內容名稱','說明',''],entries.map((entry,index)=>`<tr><td>${e(entry.value.name||entry.value.title||names[kind])}</td><td class="unit-name">${e(entry.value.summary||entry.value.description||'')}</td><td>${editButton(kind,index)}</td></tr>`).join(''))}</section>`);}
@@ -236,7 +240,7 @@
       if(id==='import-news'){Promise.resolve(onImport()).catch(error=>message(error.message,true));return;}
       render(id).catch(error=>message(error.message,true));
     });
-    return {render,invalidate(){return ++ticket;},token:()=>ticket,isCurrent:serial=>serial===ticket,current:()=>current};
+    return {render,loadPersonnel,invalidate(){return ++ticket;},token:()=>ticket,isCurrent:serial=>serial===ticket,current:()=>current};
   }
   window.MedManagementViews={create};
 })();

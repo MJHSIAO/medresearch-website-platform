@@ -43,6 +43,20 @@
 @media(max-width:520px){.personnel-toolbar{align-items:stretch}.personnel-toolbar label,.personnel-toolbar .actions{width:100%;min-width:0}.personnel-toolbar .actions{flex-wrap:wrap}.personnel-toolbar .actions button{flex:1;white-space:normal}.personnel-dialog{padding:18px;max-width:calc(100% - 24px)}.personnel-dialog h2{font-size:19px}}
 
 .drag-handle{touch-action:none}.member-dragging{user-select:none}.member-drop-target{outline:2px solid #47774c;outline-offset:-2px;background:#edf3e9}
+.supervised-members{list-style:none;margin:0 0 12px;padding:0;border-block:1px solid var(--line)}
+.supervised-members:empty{display:none}
+.supervised-members li+li{border-top:1px solid var(--line)}
+.supervised-member-line{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 6px}
+.supervised-member-name{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.supervised-member-name span{font-size:13px;color:#526b5c}
+.supervised-member-line .personnel-actions{min-width:0}
+.supervised-member-line .drag-handle{padding:0;font-size:24px}
+.supervised-member-fields{padding:0 12px 12px}
+@media(max-width:680px){
+  .supervised-member-line{grid-template-columns:auto minmax(0,1fr);gap:6px 12px}
+  .supervised-member-line .personnel-actions{grid-column:1 / -1}
+  .supervised-member-line .edit-button{padding-inline:9px}
+}
 #personnel-manager .data-table,#personnel-grants .data-table{min-width:800px}.personnel-dialog{max-height:calc(100dvh - 32px);overflow:auto}
 
 @media(max-width:520px){.personnel-toolbar .actions button{padding-inline:8px;min-width:80px;min-height:44px}}

@@ -78,7 +78,6 @@
   .button-row .button { width: 100%; }
   .unit-site-name { width: 100%; }
   .unit-identity-card { padding: 1rem; }
-  .unit-member-card { grid-template-columns: 1fr; }
   .unit-contact-list > div { grid-template-columns: 1fr; gap: 0.15rem; }
   th, td { min-width: 7.5rem; padding: 0.65rem; }
 }
