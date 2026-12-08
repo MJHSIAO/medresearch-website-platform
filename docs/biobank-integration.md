@@ -1,5 +1,11 @@
 # 人體生物資料庫整合（2026-11-18）
 
+## 2026-12-08 入庫申請流程
+
+「作業流程」內的「入庫申請」先列送件文件。展開「查看收案申請與資格管理流程」可閱讀收案步驟、補正與未核准分支、異動、終止及年度複核。區內可再開啟[完整收案流程原圖](../assets/images/biobank/intake-application-workflow.jpg)，來源為使用者提供的附件。原有入庫保存與出庫運用流程圖仍可在同一區查閱。
+
+`data/units.json` 的 `special_sections[].intake` 集中保存申請說明、文件清單、收案步驟、資格管理與原圖。既有單位覆寫在啟動時只補入這項流程一次，保留自訂送件說明及其他區塊，並先備份至 `state.before-biobank-intake-2026-12-08.json`。
+
 後續文件整合：九份辦法及表單已改由 documents 集合及後台統一維護，原「辦法及表單」段落保留為下載區入口；本文件下方記錄原始匯入來源及歷史實作。PDF 原始網址、檔案與來源差異提醒保持，詳見 [九份文件統一管理](biobank-documents-management.md)。
 
 本次在目前專案完成本機開發與驗證；初次展示階段未 commit、push 或部署，後續使用者已授權提交與推送，實際結果以 Git 紀錄為準。Git 推送不等於正式伺服器部署。新增網址為 `unit.html?unit=biobank`，完整介紹沿用 `unit-about.html?unit=biobank`；共用頁首、頁尾、單位卡片及響應式目錄，未複製舊站視覺，也未操作原 ai-center-website-demo。

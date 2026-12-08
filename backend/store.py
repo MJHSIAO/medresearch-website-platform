@@ -93,11 +93,12 @@ class Store:
                     previous_summary = seed['summary'].replace('整合各隸屬單位的', '下設七個隸屬單位，整合')
                     if page.get('summary') == previous_summary:
                         page['summary'] = seed['summary']
-                    section = next(item for item in seed['sections'] if item['title'] == '隸屬單位')
-                    previous_list = section['content'].replace('、創新智財產學中心及人體生物資料庫', '及創新智財產學中心')
-                    for item in page.get('sections', []):
-                        if item.get('title') == '隸屬單位' and item.get('content') == previous_list:
-                            item['content'] = section['content']
+                    section = next((item for item in seed['sections'] if item['title'] == '隸屬單位'), None)
+                    if section:
+                        previous_list = section['content'].replace('、創新智財產學中心及人體生物資料庫', '及創新智財產學中心')
+                        for item in page.get('sections', []):
+                            if item.get('title') == '隸屬單位' and item.get('content') == previous_list:
+                                item['content'] = section['content']
                     for group in page.get('groups', []):
                         if group.get('title') in {'七個隸屬單位', '隸屬單位'}:
                             group['title'] = '隸屬單位'
@@ -180,6 +181,40 @@ class Store:
             if current is not None:
                 state['content']['documents'] = [d for d in current if not (
                     d.get('is_demo') is True or d.get('file', {}).get('href', '').startswith('assets/documents/demo/'))]
+            backup = self.directory / f'state.before-{release}.json'
+            if not backup.exists():
+                backup.write_bytes(path.read_bytes())
+            state.setdefault('migrations', []).append(release)
+            self._write(state)
+
+    def upgrade_biobank_intake(self):
+        """Add the intake workflow to existing unit overrides and retain custom instructions."""
+        release = 'biobank-intake-2026-12-08'
+        path = self.directory / 'state.json'
+        if not path.exists():
+            return
+        with self.lock:
+            state = self.read()
+            if release in state.get('migrations', []):
+                return
+            unit = next((u for u in state['content'].get('units', []) if u['id'] == 'biobank'), {})
+            section = next((s for s in unit.get('special_sections', []) if s['id'] == 'biobank-flow'), None)
+            if section is None or 'intake' in section:
+                return
+            seeds = json.loads((self.source / 'units.json').read_text(encoding='utf-8-sig'))
+            seed = next(u for u in seeds if u['id'] == 'biobank')
+            intake = next(s['intake'] for s in seed['special_sections'] if s['id'] == 'biobank-flow')
+            previous = '醫療行為或研究計畫結束後之剩餘檢體與生物資料，如供後續研究使用，須備入庫作業申請表、參與者同意書、入庫申請書及入庫檢體單。'
+            items = section.get('items', [])
+            for index, item in enumerate(items):
+                intro = item.removeprefix('入庫申請：').strip()
+                if intro and item.startswith('入庫申請：'):
+                    if intro != previous:
+                        intake['intro'] = intro
+                        intake['documents'] = []
+                    items.pop(index)
+                    break
+            section['intake'] = intake
             backup = self.directory / f'state.before-{release}.json'
             if not backup.exists():
                 backup.write_bytes(path.read_bytes())

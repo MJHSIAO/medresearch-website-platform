@@ -24,8 +24,11 @@
     ]),href:`${root()}/content-page.html?page=governance&supervised=${encodeURIComponent(entry.id)}`});
     for (const unit of publicUnits) {
       for (const section of unit.special_sections || []) {
+        const intake = section.intake;
+        const intakeText = intake && ['入庫申請', '收案申請與資格管理流程', intake.intro, intake.documents,
+          intake.steps.map(({text, note}) => [text, note]), intake.management.map(({title, text}) => [title, text])];
         entries.push({type: '單位資訊', title: `${unit.name}｜${section.title}`, summary: section.intro,
-          body: text([section.items, (section.links || []).map(link => [link.label, link.note]), (section.tables || []).map(table => [table.caption, table.headers, table.rows])]),
+          body: text([intakeText, section.items, (section.links || []).map(link => [link.label, link.note]), (section.tables || []).map(table => [table.caption, table.headers, table.rows])]),
           href: `${unitHref(unit)}#${encodeURIComponent(section.id)}`, newTab: true});
       }
     }

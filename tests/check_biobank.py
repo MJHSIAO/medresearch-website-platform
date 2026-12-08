@@ -55,6 +55,21 @@ def main():
         isolated._write(updated)
         isolated.upgrade_biobank_content()
         assert isolated.read() == updated
+        flow = next(section for section in updated['content']['units'][-1]['special_sections'] if section['id'] == 'biobank-flow')
+        flow.pop('intake')
+        flow['items'].insert(0, '入庫申請：保留本庫管理員編輯的送件說明。')
+        isolated._write(updated)
+        original = (Path(directory) / 'state.json').read_bytes()
+        isolated.upgrade_biobank_intake()
+        migrated = isolated.read()
+        current_flow = next(section for section in migrated['content']['units'][-1]['special_sections'] if section['id'] == 'biobank-flow')
+        assert current_flow['items'] == flow['items'][1:]
+        assert current_flow['intake']['intro'] == '保留本庫管理員編輯的送件說明。'
+        assert current_flow['intake']['documents'] == []
+        assert current_flow['figures'] == flow['figures']
+        assert (Path(directory) / 'state.before-biobank-intake-2026-12-08.json').read_bytes() == original
+        isolated.upgrade_biobank_intake()
+        assert isolated.read() == migrated
 
     config = replace(settings, admin_identity_claim='sub', system_admin_ids=('EXAMPLE_ROOT',))
     with TemporaryDirectory() as directory, patch.object(store, 'directory', Path(directory)), patch('backend.main.settings', config):
@@ -65,8 +80,10 @@ def main():
         for section in unit['special_sections']:
             local += [item['href'] for item in section.get('links', []) if item['href'].startswith('assets/')]
             local += [item['src'] for item in section.get('figures', [])]
+            if 'intake' in section:
+                local.append(section['intake']['figure']['src'])
         local += [d['file']['href'] for d in public.get('/data/documents.json').json() if d.get('original_file_href') and d['owner_unit_id']=='biobank']
-        assert len(local) == 20
+        assert len(local) == 21
         for path in local:
             response = public.get('/' + path)
             assert response.status_code == 200, path
@@ -93,15 +110,20 @@ def main():
         malformed = copy.deepcopy(own[0])
         malformed['value']['special_sections'][0]['figures'][0].pop('alt')
         assert manager.put('/api/manage/content/units/biobank', json=malformed).status_code == 422
+        malformed = copy.deepcopy(own[0])
+        malformed['value']['special_sections'][1]['intake']['steps'][0]['text'] = None
+        assert manager.put('/api/manage/content/units/biobank', json=malformed).status_code == 422
         edited = copy.deepcopy(own[0]); edited['value']['full_description'] = 'Shared-data verification'
         saved = manager.put('/api/manage/content/units/biobank', json=edited)
         assert saved.status_code == 200, saved.text
-        assert next(item for item in public.get('/data/units.json').json() if item['id'] == 'biobank')['full_description'] == 'Shared-data verification'
+        saved_unit = next(item for item in public.get('/data/units.json').json() if item['id'] == 'biobank')
+        assert saved_unit['full_description'] == 'Shared-data verification'
+        assert saved_unit['special_sections'] == edited['value']['special_sections']
         assert manager.put('/api/manage/content/units/academic-office', json=edited).status_code == 403
         assert manager.get('/api/manage/grants').status_code == 403
         # Public API excludes unpublished and internal records even under new-unit scope.
         state = store.read()
-        state['content']['units'][-1]['visibility'] = 'internal'
+        next(unit for unit in state['content']['units'] if unit['id'] == 'biobank')['visibility'] = 'internal'
         state['content']['news'] = copy.deepcopy(history)
         state['content']['news'][0]['visibility'] = 'internal'
         state['content']['news'][1]['status'] = 'draft'
@@ -109,7 +131,7 @@ def main():
         assert not any(item['id'] == 'biobank' for item in public.get('/data/units.json').json())
         public_ids = {item['id'] for item in public.get('/data/news.json').json()}
         assert history[0]['id'] not in public_ids and history[1]['id'] not in public_ids
-    print('PASS biobank: additive migration/backup/idempotence, 32 original dates, 20 local resources, role scope, shared preview data, public filtering')
+    print('PASS biobank: additive migration/backup/idempotence, 32 original dates, 21 local resources, role scope, shared preview data, public filtering')
 
 
 if __name__ == '__main__':

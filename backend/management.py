@@ -149,6 +149,8 @@ def validate_unit_sections(sections):
         raise HTTPException(422, '單位特色區塊格式不正確')
     def strings(value):
         return isinstance(value, list) and all(isinstance(item, str) for item in value)
+    def fields(value, *keys):
+        return isinstance(value, dict) and all(isinstance(value.get(key), str) and value[key].strip() for key in keys)
     if not isinstance(sections, list):
         fail()
     ids = set()
@@ -164,10 +166,22 @@ def validate_unit_sections(sections):
             if not isinstance(section.get(collection, []), list):
                 fail()
             for item in section.get(collection, []):
-                if not isinstance(item, dict) or any(not isinstance(item.get(key), str) or not item[key].strip() for key in keys):
+                if not fields(item, *keys):
                     fail()
                 if 'note' in item and not isinstance(item['note'], str):
                     fail()
+        if 'intake' in section:
+            intake = section['intake']
+            if not fields(intake, 'intro') or not strings(intake.get('documents')) or not fields(intake.get('figure'), 'src', 'alt'):
+                fail()
+            steps = intake.get('steps')
+            if not isinstance(steps, list) or not steps or any(
+                not fields(step, 'text') or not isinstance(step.get('note', ''), str) for step in steps
+            ):
+                fail()
+            management = intake.get('management')
+            if not isinstance(management, list) or not management or any(not fields(item, 'title', 'text') for item in management):
+                fail()
         if not isinstance(section.get('tables', []), list):
             fail()
         for table in section.get('tables', []):

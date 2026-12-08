@@ -128,7 +128,10 @@ for (const unit of JSON.parse((await readFile(join(root, 'data/units.json'), 'ut
     if (link.href.startsWith('#')) assert.ok(ids.has(link.href.slice(1)), 'Unit anchor: '+link.href);
     else await checkResourceHref(link.href);
   }
-  for (const section of sections) for (const figure of section.figures || []) await checkResourceHref(figure.src);
+  for (const section of sections) {
+    for (const figure of section.figures || []) await checkResourceHref(figure.src);
+    if (section.intake) await checkResourceHref(section.intake.figure.src);
+  }
 }
 console.log('PASS JSON, JavaScript syntax, CSS braces, static HTML resources, resource actions/page IDs and Markdown local links');
 if (process.argv.includes('--static-only')) process.exit(0);

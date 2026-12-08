@@ -16,14 +16,39 @@
     return `<a class="unit-resource-link" href="${D.escapeHTML(href)}"${external ? ' target="_blank" rel="noopener"' : ''}><strong>${D.escapeHTML(item.label)} <span aria-hidden="true">${external ? '↗' : '→'}</span></strong>${note}</a>`;
   }
 
+  function renderSourceFigure(figure, label = `查看原始圖表：${figure.alt.split('：')[0]}`) {
+    const src = D.escapeHTML(`${root()}/${figure.src}`);
+    const alt = D.escapeHTML(figure.alt);
+    return `<details class="unit-source-figure"><summary>${D.escapeHTML(label)}</summary>
+      <figure><a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${alt}" loading="lazy"></a>
+      <figcaption>${alt} <a href="${src}" target="_blank" rel="noopener">另開完整原圖 ↗</a></figcaption></figure></details>`;
+  }
+
+  function renderIntake(intake) {
+    return `<div class="unit-intake">
+      <h3>入庫申請</h3>
+      <p>${D.escapeHTML(intake.intro)}</p>
+      ${intake.documents.length ? `<ul>${intake.documents.map(item => `<li>${D.escapeHTML(item)}</li>`).join('')}</ul>` : ''}
+      <details class="unit-source-figure unit-intake-flow">
+        <summary>查看收案申請與資格管理流程</summary>
+        <h4>收案申請</h4>
+        <ol class="unit-intake-steps">${intake.steps.map(({text, note}) => `<li>${D.escapeHTML(text)}${note ? `<span>${D.escapeHTML(note)}</span>` : ''}</li>`).join('')}</ol>
+        <h4>收案資格管理</h4>
+        <dl class="unit-intake-management">${intake.management.map(({title, text}) => `<div><dt>${D.escapeHTML(title)}</dt><dd>${D.escapeHTML(text)}</dd></div>`).join('')}</dl>
+        ${renderSourceFigure(intake.figure, '查看完整流程原圖')}
+      </details>
+    </div>`;
+  }
+
   function renderSpecialSection(section, index) {
     const sectionClass = index % 2 === 0 ? 'section section-tint' : 'section';
-    if (section.links || section.tables || section.figures) {
+    if (section.intake || section.links || section.tables || section.figures) {
       return `<section class="${sectionClass} unit-detail-section" id="${D.escapeHTML(section.id)}"><div class="container"><div class="section-heading"><div><span class="eyebrow">${D.escapeHTML(section.eyebrow || '單位特色')}</span><h2>${D.escapeHTML(section.title)}</h2><p>${D.escapeHTML(section.intro || '')}</p></div></div>
+        ${section.intake ? renderIntake(section.intake) : ''}
         ${(section.items || []).length ? `<ol class="unit-info-list">${section.items.map(item => `<li>${D.escapeHTML(item)}</li>`).join('')}</ol>` : ''}
         ${(section.tables || []).map((table, tableIndex) => `<div class="unit-data-table" role="region" aria-labelledby="${D.escapeHTML(section.id)}-table-${tableIndex}" tabindex="0"><table><caption id="${D.escapeHTML(section.id)}-table-${tableIndex}">${D.escapeHTML(table.caption)}</caption><thead><tr>${table.headers.map(label => `<th scope="col">${D.escapeHTML(label)}</th>`).join('')}</tr></thead><tbody>${table.rows.map(row => `<tr>${row.map((cell, i) => i === 0 ? `<th scope="row">${D.escapeHTML(cell)}</th>` : `<td>${D.escapeHTML(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`).join('')}
         ${(section.links || []).length ? `<div class="unit-resource-grid">${section.links.map(renderExternalLink).join('')}</div>` : ''}
-        ${(section.figures || []).map(figure => `<details class="unit-source-figure"><summary>查看原始圖表：${D.escapeHTML(figure.alt.split('：')[0])}</summary><figure><a href="${root()}/${D.escapeHTML(figure.src)}" target="_blank" rel="noopener"><img src="${root()}/${D.escapeHTML(figure.src)}" alt="${D.escapeHTML(figure.alt)}" loading="lazy"></a><figcaption>${D.escapeHTML(figure.alt)} <a href="${root()}/${D.escapeHTML(figure.src)}" target="_blank" rel="noopener">另開完整原圖 ↗</a></figcaption></figure></details>`).join('')}
+        ${(section.figures || []).map(figure => renderSourceFigure(figure)).join('')}
       </div></section>`;
     }
     return `<section class="${sectionClass}" id="${D.escapeHTML(section.id)}"><div class="container unit-section-grid"><div><span class="eyebrow">${D.escapeHTML(section.eyebrow || '單位特色')}</span><h2>${D.escapeHTML(section.title)}</h2>${section.intro ? `<p>${D.escapeHTML(section.intro)}</p>` : ''}</div><ul class="unit-info-list">${(section.items || []).map((item) => `<li>${D.escapeHTML(item)}</li>`).join('')}</ul></div></section>`;
