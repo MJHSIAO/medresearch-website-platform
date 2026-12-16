@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import secrets
 import time
 import sys
@@ -16,17 +17,17 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from .auth import OIDCConfigurationError, OIDCManager
+from .biobank_preview import preview_content
 from .config import get_settings
 from .permissions import resolved_role
 from .portal import portal_html
 from .store import Store
-from .management import install, profile, MANAGERS
+from .management import install, profile, MANAGERS, visible
 from .version import APP_VERSION
 
 
 LOGGER = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-PUBLIC_HTML_FILES = frozenset(path.name for path in PROJECT_ROOT.glob("*.html") if path.name != "login.html")
 SESSION_TTL_SECONDS = 8 * 60 * 60
 
 
@@ -69,6 +70,11 @@ class InMemorySessionStore:
 
 
 settings = get_settings()
+BIOBANK_UI_PREVIEW = not settings.is_production and os.getenv("BIOBANK_UI_PREVIEW") == "1"
+PUBLIC_HTML_FILES = frozenset(
+    path.name for path in PROJECT_ROOT.glob("*.html")
+    if path.name != "login.html" and (path.name != "biobank-demo.html" or BIOBANK_UI_PREVIEW)
+)
 oidc = OIDCManager(settings)
 sessions = InMemorySessionStore()
 app = FastAPI(title="醫學研究部網站 OAuth2 Backend", docs_url=None, redoc_url=None)
@@ -278,11 +284,32 @@ async def legacy_login_page():
     return RedirectResponse(url=f"{settings.app_base_url}/auth/login", status_code=303)
 
 
+@app.get("/biobank-preview-data.json", include_in_schema=False)
+async def biobank_preview_data():
+    if not BIOBANK_UI_PREVIEW:
+        raise HTTPException(status_code=404)
+    unit = next((item for item in store.collection(store.read(), 'units')
+                 if item['id'] == 'biobank' and item.get('status') == 'active' and visible(item, 'units')), None)
+    if unit is None:
+        raise HTTPException(status_code=404)
+    return JSONResponse(preview_content(store.source, unit), headers={"Cache-Control": "no-store"})
+
+
 @app.get("/{page_name}.html", include_in_schema=False)
-async def website_page(page_name: str):
+async def website_page(page_name: str, request: Request):
     filename = f"{page_name}.html"
     if filename not in PUBLIC_HTML_FILES:
         raise HTTPException(status_code=404)
+    if (BIOBANK_UI_PREVIEW and page_name in {"unit", "unit-about"} and
+            request.query_params.get("unit") == "biobank" and request.query_params.get("preview") != "legacy"):
+        # The browser preserves the original fragment when the redirect target has none.
+        target = "./biobank-demo.html"
+        if page_name == "unit-about":
+            target += "?page=about"
+        return RedirectResponse(url=target, status_code=307)
+    if BIOBANK_UI_PREVIEW and page_name == "search" and request.query_params.get("preview") != "biobank":
+        query = [(key, value) for key, value in request.query_params.multi_items() if key != "preview"]
+        return RedirectResponse(url="./search.html?" + urlencode([*query, ("preview", "biobank")]), status_code=307)
     return FileResponse(PROJECT_ROOT / filename)
 
 

@@ -239,7 +239,8 @@ def install(app, runtime, store):
             kinds.append('supervised')
         return {'profile': actor, 'label': LABELS[actor['role']], 'csrf': record['csrf'],
                 'units': [{'id': u['id'], 'name': u['name'] + ('（本部）' if u['id']=='medresearch' else '')} for u in store.collection(state, 'units') if allowed(actor, 'units', u)],
-                'kinds': kinds, 'supervised_units': supervised_choices}
+                'kinds': kinds, 'supervised_units': supervised_choices,
+                'biobank_ui_preview': getattr(runtime, 'BIOBANK_UI_PREVIEW', False)}
 
     @app.get('/api/manage/grants')
     async def grants(request: Request):
@@ -391,7 +392,7 @@ def install(app, runtime, store):
                         continue
                     if before is old and kind == 'pages' and key == 'groups':
                         continue
-                    if before is old and kind == 'units' and key == 'special_sections':
+                    if before is old and kind == 'units' and key in {'special_sections', 'biobank_preview'}:
                         continue
                     shape(child, after[key])
             elif isinstance(before, list):
@@ -416,6 +417,13 @@ def install(app, runtime, store):
             validate_groups(value['groups'])
         if kind == 'units' and 'special_sections' in value:
             validate_unit_sections(value['special_sections'])
+        if kind == 'units' and 'biobank_preview' in value:
+            if identifier != 'biobank' or not getattr(runtime, 'BIOBANK_UI_PREVIEW', False):
+                if value['biobank_preview'] != (old or {}).get('biobank_preview'):
+                    raise HTTPException(422, '此欄位只用於人體生物資料庫預覽')
+            else:
+                from .biobank_preview import validate_overrides
+                validate_overrides(value['biobank_preview'])
         if kind == 'units' and value.get('status') not in {'active', 'inactive', 'archived'}:
             raise HTTPException(422, '單位狀態不正確')
         if kind == 'units' and (not isinstance(value.get('short_description'), str) or not 1 <= len(value['short_description'].strip()) <= 100):
@@ -620,7 +628,7 @@ def install(app, runtime, store):
                         item['status'] = 'expired'
         def clean(item):
             if isinstance(item, dict):
-                return {k: clean(v) for k, v in item.items() if k not in {'created_by', 'updated_by', 'account_identity', 'profile_import_note'}}
+                return {k: clean(v) for k, v in item.items() if k not in {'created_by', 'updated_by', 'account_identity', 'profile_import_note', 'biobank_preview'}}
             return [clean(x) for x in item] if isinstance(item, list) else item
         return JSONResponse(clean(value), headers={'Cache-Control': 'no-store'})
 

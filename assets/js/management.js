@@ -289,6 +289,39 @@
     if(!entry.revision)fields=`<label>所屬單位<select name="unit">${kind==='people'?options(session.units.map(u=>[u.id,u.name]),new URLSearchParams(location.search).get('unit')):unitOptions()}</select></label>`+fields;
     workspace.innerHTML=`<h2>編輯${names[kind]}</h2><form id="editor">${fields}<details><summary>進階內容欄位（服務、聯絡資料、段落、附件與選單等）</summary><p>保留原有欄位結構；上方表單欄位會覆蓋此處對應值。</p><label>完整內容 JSON<textarea name="advanced" rows="18">${esc(JSON.stringify(v,null,2))}</textarea></label></details><button type="submit">儲存${kind==='news'?'／套用發布狀態':''}</button></form><div id="edit-actions" class="actions"></div><div id="versions"></div>`;
     const form=document.getElementById('editor');
+    let biobankPreviewValues;
+    if(kind==='units'&&v.id==='biobank'&&session.biobank_ui_preview){
+      const host=document.createElement('div');
+      const save=form.querySelector('button[type="submit"]');
+      save.disabled=true;
+      form.querySelector('details').before(host);
+      host.textContent='正在載入改版預覽欄位…';
+      try {
+        const [model]=await Promise.all([
+          fetch(new URL('biobank-preview-data.json',base),{cache:'no-store'}).then(response=>{
+            if(!response.ok)throw Error('無法讀取改版預覽欄位');
+            return response.json();
+          }),
+          window.MedBiobankPreviewEditor||new Promise((resolve,reject)=>{
+            const script=document.createElement('script');
+            script.src=new URL('assets/js/biobank-preview-editor.js',base);
+            script.onload=resolve;
+            script.onerror=()=>reject(Error('無法載入改版預覽編輯器'));
+            document.head.append(script);
+          })
+        ]);
+        if(!views.isCurrent(serial))return;
+        const saved=v.biobank_preview;
+        if(saved){
+          model.statisticsDate=saved.statisticsDate??model.statisticsDate;
+          model.resources.registrations=saved.registrations??model.resources.registrations;
+          model.resources.specimens=saved.specimens??model.resources.specimens;
+          model.faq=saved.faq??model.faq;
+        }
+        biobankPreviewValues=window.MedBiobankPreviewEditor.mount(host,model);
+      }catch(error){host.textContent=error.message;}
+      finally{save.disabled=false;}
+    }
     let memberProfileEditor;
     if(kind==='people'){
       const host=document.createElement('div');form.querySelector('details').before(host);
@@ -311,6 +344,7 @@
       for(const [key,type] of Object.entries(editable))value[key]=type==='number'?Number(form.elements[key].value):form.elements[key].value;
       for(const key of Object.keys(lists))if(form.elements['list_'+key])value[key]=form.elements['list_'+key].value.split('\n').filter(Boolean);
       if(kind==='units'){value.short_name=form.elements.short_name.value.trim();for(const key of ['person','phone','email','address']){value.contact||={};value.contact[key]=form.elements['contact_'+key].value;}}
+      if(biobankPreviewValues)value.biobank_preview=biobankPreviewValues();
       if(kind==='news'){value.content=form.elements.paragraphs.value.split(/\n\s*\n/).filter(Boolean);value.status=form.elements.status.value;if(form.elements.featured)value.featured=form.elements.featured.checked;}
       if(form.elements.visibility)value.visibility=form.elements.visibility.value;
       if(kind==='people'&&form.elements.account_identity)value.account_identity=form.elements.account_identity.value;

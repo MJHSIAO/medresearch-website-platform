@@ -34,7 +34,8 @@
       published_at:'發布日期',expires_at:'到期日',event_date:'活動日期',featured:'首頁推薦',
       publications:'論文成果',citation:'引用文字',year:'年份',runs:'文字格式',person_id:'成員編號',
       text:'公告文字',href:'連結',active:'啟用狀態',role:'角色',units:'授權單位',unit_access:'此單位管理權限',
-      accent:'主色',width:'版面寬度'
+      accent:'主色',width:'版面寬度',biobank_preview:'生物資料庫改版預覽',
+      statisticsDate:'統計截止日期',registrations:'累計登錄人次',specimens:'生物檢體總數',faq:'常見問題'
     };
     function logsHtml(items, expandable=false) {
       if (!items.length) return '<p class="empty">目前沒有操作紀錄。</p>';

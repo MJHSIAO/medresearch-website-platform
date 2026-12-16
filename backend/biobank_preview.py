@@ -1,0 +1,59 @@
+"""Content overrides for the isolated biobank UI preview."""
+
+import json
+from datetime import date
+
+from fastapi import HTTPException
+
+
+def validate_overrides(value):
+    if value is None:
+        return
+    if not isinstance(value, dict) or value.keys() - {'statisticsDate', 'registrations', 'specimens', 'faq'}:
+        raise HTTPException(422, '生物資料庫預覽欄位格式不正確')
+    if 'statisticsDate' in value:
+        stamp = value['statisticsDate']
+        try:
+            if not isinstance(stamp, str) or date.fromisoformat(stamp).isoformat() != stamp:
+                raise ValueError()
+        except ValueError:
+            raise HTTPException(422, '統計截止日期格式不正確') from None
+    for field in ('registrations', 'specimens'):
+        if field in value and (type(value[field]) is not int or not 0 <= value[field] <= 999_999_999):
+            raise HTTPException(422, '統計數量須為 0 至 999,999,999 的整數')
+    if 'faq' in value:
+        items = value['faq']
+        if not isinstance(items, list) or len(items) > 30:
+            raise HTTPException(422, '常見問題最多 30 筆')
+        for item in items:
+            if (not isinstance(item, list) or len(item) != 2 or
+                    any(not isinstance(text, str) or not text.strip() or len(text) > limit
+                        for text, limit in zip(item, (160, 1200)))):
+                raise HTTPException(422, '常見問題須填寫題目與答案，分別限 160 及 1200 字')
+
+
+def preview_content(source, unit):
+    model = json.loads((source / 'biobank-demo.json').read_text(encoding='utf-8-sig'))
+    seeds = json.loads((source / 'units.json').read_text(encoding='utf-8-sig'))
+    original = next(item for item in seeds if item['id'] == 'biobank')
+    for field, target in (('full_description', 'intro'), ('purpose', 'purpose')):
+        if unit[field] != original[field]:
+            model[target] = unit[field]
+    if unit['goals'] != original['goals']:
+        model['goals'] = [[goal, ''] for goal in unit['goals']]
+    for field in ('phone', 'email', 'address'):
+        value = unit.get('contact', {}).get(field, '')
+        if value and value != original['contact'][field]:
+            model['contact'][field] = value
+            if field == 'address':
+                model['contact']['location'] = value
+            if field == 'phone':
+                model['contact']['extension'] = ''
+    overrides = unit.get('biobank_preview') or {}
+    for field in ('statisticsDate', 'faq'):
+        if field in overrides:
+            model[field] = overrides[field]
+    for field in ('registrations', 'specimens'):
+        if field in overrides:
+            model['resources'][field] = overrides[field]
+    return model

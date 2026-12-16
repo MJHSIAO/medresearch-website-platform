@@ -3,6 +3,7 @@
 This module is not copied into the production image and must not be deployed.
 """
 import argparse
+from contextlib import nullcontext
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,8 +21,13 @@ def main():
     parser.add_argument('--biobank-documents-preview', action='store_true')
     parser.add_argument('--audit-identity-preview', action='store_true')
     parser.add_argument('--department-preview', action='store_true')
+    parser.add_argument('--state-directory', type=Path, help='Existing isolated fixture directory')
     args = parser.parse_args()
-    with TemporaryDirectory(prefix='medresearch-management-ui-') as directory:
+    location = (
+        nullcontext(args.state_directory.resolve(strict=True)) if args.state_directory
+        else TemporaryDirectory(prefix='medresearch-management-ui-')
+    )
+    with location as directory:
         runtime.store.directory = Path(directory)
         runtime.settings = replace(runtime.settings, app_base_url=f'http://127.0.0.1:{args.port}/medresearch',
                                    admin_identity_claim='sub', system_admin_ids=('FIXTURE-ROOT',))

@@ -1,11 +1,12 @@
 import { cp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 const projectRoot = process.cwd();
 const distRoot = join(projectRoot, "dist");
 const clientRoot = join(distRoot, "client");
 const serverRoot = join(distRoot, "server");
 const publicDirectories = ["admin-demo", "ai-center", "assets", "data"];
+const excludedPreviewFiles = new Set(["biobank-demo.html", "biobank-demo.json", "biobank-demo.css", "biobank-demo.js", "biobank-preview-editor.js"]);
 
 await rm(distRoot, { recursive: true, force: true });
 await mkdir(clientRoot, { recursive: true });
@@ -13,13 +14,16 @@ await mkdir(serverRoot, { recursive: true });
 
 const rootEntries = await readdir(projectRoot, { withFileTypes: true });
 for (const entry of rootEntries) {
-  if (entry.isFile() && (entry.name.endsWith(".html") || entry.name === "theme.css")) {
+  if (entry.isFile() && !excludedPreviewFiles.has(entry.name) && (entry.name.endsWith(".html") || entry.name === "theme.css")) {
     await cp(join(projectRoot, entry.name), join(clientRoot, entry.name));
   }
 }
 
 for (const directory of publicDirectories) {
-  await cp(join(projectRoot, directory), join(clientRoot, directory), { recursive: true });
+  await cp(join(projectRoot, directory), join(clientRoot, directory), {
+    recursive: true,
+    filter: source => !excludedPreviewFiles.has(basename(source))
+  });
 }
 
 const workerSource = `const worker = {
