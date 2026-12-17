@@ -122,6 +122,9 @@ def public_catalog(store, state, kind):
 
 def page_target(store, state, path, query):
     """Canonical keys ignore arbitrary queries, search terms, and tracking parameters."""
+    if path == '/biobank.html':
+        path = '/unit-about.html' if query.get('page') == 'about' else '/unit.html'
+        query = {'unit': 'biobank'}
     if path == '/person.html':
         from .member_profiles import public_member
         try:

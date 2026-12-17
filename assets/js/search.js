@@ -6,7 +6,7 @@
   const normalize = (value) => text(value).normalize('NFKC').trim().toLowerCase();
   const unitHref = (unit) => `${root()}/${unit.site_href || `unit.html?unit=${encodeURIComponent(unit.slug)}`}`;
 
-  function buildIndex(site, units, people, news, pages=[], documents=[], organization={}, biobankPreview=null) {
+  function buildIndex(site, units, people, news, pages=[], documents=[], organization={}, biobankPreview=null, biobankNavigation=[]) {
     const publicUnits = units.filter(D.publicUnit);
     const byId = new Map(publicUnits.map((unit) => [unit.id, unit]));
     const department=units.find(u=>u.id==='medresearch'&&D.isPublic(u)&&u.status==='active');
@@ -24,6 +24,8 @@
     ]),href:`${root()}/content-page.html?page=governance&supervised=${encodeURIComponent(entry.id)}`});
     for (const unit of publicUnits) {
       for (const section of unit.special_sections || []) {
+        if (!['public','both'].includes(section.visibility ?? 'public') ||
+            !['active','published'].includes(section.status ?? 'active')) continue;
         const intake = section.intake;
         const intakeText = intake && ['入庫申請', '收案申請與資格管理流程', intake.intro, intake.documents,
           intake.steps.map(({text, note}) => [text, note]), intake.management.map(({title, text}) => [title, text])];
@@ -53,16 +55,17 @@
       ((D.resolveUnitCards?D.resolveUnitCards(page,units,people):page).groups||[]).forEach((group,index)=>(group.cards||[]).forEach(c=>entries.push({type:'研究資源',title:c.title,summary:c.text,body:text([c.tag,c.contact,group.title]),href:`${root()}/content-page.html?page=${encodeURIComponent(page.id)}#${encodeURIComponent(group.id||`resource-group-${index+1}`)}`})));
     }
     for(const d of documents.filter(d=>d.status==='published'&&d.visibility==='public'&&(d.owner_unit_id==='medresearch'||byId.has(d.owner_unit_id))))entries.push({type:'文件表單',title:d.title,summary:d.summary,body:text([d.category,d.version,d.source_note]),href:`${root()}/content-page.html?page=downloads&q=${encodeURIComponent(d.title)}`});
-    if (biobankPreview && byId.has('biobank')) {
+    if (byId.has('biobank')) {
       const unit = byId.get('biobank');
-      const bodies = {about:[biobankPreview.intro,biobankPreview.purpose,biobankPreview.goals],
+      const bodies = biobankPreview ? {about:[biobankPreview.intro,biobankPreview.purpose,biobankPreview.goals],
         faq:biobankPreview.faq, fees:[biobankPreview.fees.specimens,biobankPreview.fees.data],
         application:[biobankPreview.eligibility,biobankPreview.reviews],
-        forms:biobankPreview.forms, contact:Object.values(biobankPreview.contact)};
-      for (const group of biobankPreview.navigation) {
+        forms:biobankPreview.forms, contact:Object.values(biobankPreview.contact)} :
+        {about:[unit.full_description,unit.purpose,unit.goals],contact:Object.values(unit.contact || {})};
+      for (const group of biobankPreview?.navigation || biobankNavigation) {
         for (const [id,title,summary,english,keywords] of group.pages) {
-          entries.push({type:'生物資料庫預覽',title,summary,body:text([unit.name,group.title,english,keywords,bodies[id]]),
-            href:`${root()}/biobank-demo.html?page=${encodeURIComponent(id)}`});
+          entries.push({type:biobankPreview ? '生物資料庫預覽' : unit.name,title,summary,body:text([unit.name,group.title,english,keywords,bodies[id]]),
+            href:`${root()}/${biobankPreview ? 'biobank-demo.html' : 'biobank.html'}?page=${encodeURIComponent(id)}`});
         }
       }
     }
@@ -94,7 +97,8 @@
       const preview = params.get('preview') === 'biobank'
         ? fetch(`${root()}/biobank-preview-data.json`).then(r => r.ok ? r.json() : null).catch(() => null)
         : null;
-      const sources = await Promise.all([D.load('site'), D.getUnits(), D.load('people'), D.getNews(), D.load('pages'), D.load('documents'), D.load('organization'), preview]);
+      const sources = await Promise.all([D.load('site'), D.getUnits(), D.load('people'), D.getNews(), D.load('pages'),
+        D.load('documents'), D.load('organization'), preview, D.load('biobank-navigation').catch(() => [])]);
       const results = search(buildIndex(...sources), query);
       count.textContent = `共找到 ${results.length} 筆結果（依相關程度排序）`;
       if (!results.length) { target.innerHTML = '<div class="empty-state">找不到符合條件的內容，請嘗試其他關鍵字。</div>'; return; }

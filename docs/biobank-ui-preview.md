@@ -2,11 +2,11 @@
 
 ## 入口與範圍
 
-本機預覽使用醫研部既有頁首、頁尾、登入入口、搜尋、公開資料 API 及管理中心。正式模式無預覽入口，靜態網站建置排除 Demo 檔案。
+正式新版及本機預覽共用七類導覽、詳細頁模板及醫研部頁首、頁尾、登入入口。正式新版使用目前已公開的單位介紹、統計、成員、公告和文件。簡報示意內容與預覽編輯器僅供本機驗收，正式環境不提供預覽端點，靜態建置排除展示資料。
 
 - 本機入口：[人體生物資料庫首頁](http://127.0.0.1:8786/medresearch/biobank-demo.html)
-- 既有 `unit.html?unit=biobank` 與 `unit-about.html?unit=biobank` 在預覽模式導向新版。舊錨點如 `#biobank-flow`、`#biobank-fees`、`#unit-documents` 會定位至對應詳細頁。
-- 新版首頁頁尾「比對現行版型」可回到既有單位長頁。其他單位沿用原有入口。
+- 部署後原網址 `unit.html?unit=biobank` 導向正式新版 `biobank.html`，`unit-about.html?unit=biobank` 導向新版介紹。舊錨點如 `#biobank-flow`、`#biobank-fees`、`#unit-documents` 仍定位至對應詳細頁。
+- 本機開啟 `BIOBANK_UI_PREVIEW` 後，原網址導向簡報版。預覽頁尾「比對舊版版型」可回到既有單位長頁。其他單位沿用原有入口。
 
 ### 啟動本機預覽
 
@@ -33,7 +33,7 @@ $env:BIOBANK_UI_PREVIEW = '1'
 | 36–46 | 年度堆疊長條圖及對照表、出庫分布、年度收合、論文卡片、回饋紀錄合計、分類法規連結 | 研究計畫完整明細、書目及年度口徑 |
 | 47–52 | 最新及歷史公告、年度和分類篩選、電話、信箱及地址 | 聯絡地點與服務時段的正式確認 |
 
-圖表以簡報示意資料展示。論文卡片使用附件及既有資產中的三筆書目。缺件保留提示，既有公開 PDF 仍使用原文件紀錄。
+上表為本機簡報預覽的對照。正式新版的統計卡片和長條圖由已公開的歷史數據建立，並保留原圖、既有費用表、入庫及出庫說明、研究成果摘要及公開 PDF。附件待核對的雙軌審查、年度細目、新費率、聯絡方式及正式文件需確認並發布後才能補入。
 
 ## 維護分工
 
@@ -46,8 +46,8 @@ $env:BIOBANK_UI_PREVIEW = '1'
 
 | 檔案 | 用途 |
 | --- | --- |
-| [biobank-demo.html](../biobank-demo.html)、[biobank-demo.js](../assets/js/biobank-demo.js)、[biobank-demo.css](../assets/css/biobank-demo.css) | 共用頁殼、16 個詳細頁、首頁與響應式元件 |
-| [biobank-demo.json](../data/biobank-demo.json)、[biobank_preview.py](../backend/biobank_preview.py) | 導覽與預覽資料、既有單位資料整合、預覽欄位驗證 |
+| [biobank.html](../biobank.html)、[biobank-demo.js](../assets/js/biobank-demo.js)、[biobank-demo.css](../assets/css/biobank-demo.css) | 共用頁殼、16 個詳細頁、首頁與響應式元件 |
+| [biobank-navigation.json](../data/biobank-navigation.json)、[biobank-demo.json](../data/biobank-demo.json)、[biobank_preview.py](../backend/biobank_preview.py) | 共用導覽、隔離展示資料、預覽欄位驗證 |
 | [main.py](../backend/main.py)、[management.py](../backend/management.py) | 預覽開關、舊網址、資料端點、既有管理 API |
 | [biobank-preview-editor.js](../assets/js/biobank-preview-editor.js)、[management.js](../assets/js/management.js)、[management-views.js](../assets/js/management-views.js) | 管理表單及欄位稽核標籤 |
 | [search.js](../assets/js/search.js)、[build-site.mjs](../scripts/build-site.mjs)、[serve_management_fixture.py](../tests/serve_management_fixture.py) | 預覽搜尋、正式靜態包排除規則、隔離測試服務 |
@@ -59,4 +59,4 @@ $env:BIOBANK_UI_PREVIEW = '1'
 - 確認舊網址可到收費及下載頁、九份公開文件顯示、既有 PDF 可由下載 API 取得、歷史公告年度篩選、全站搜尋結果可進入新版，以及醫研部首頁、共同研究室與人工智慧中心可載入。
 - 隔離 API 驗證生物資料庫管理員可儲存統計與 FAQ，跨單位寫入被拒，錯誤數值及舊版本被拒，操作紀錄及歷史版本可讀。欄位儲存後預覽 API 讀到更新，測試完成後已恢復示意值。
 - 以隔離管理中心的表單儲存示意值，確認首頁、資源詳細頁及 FAQ 同步顯示後，恢復原始內容。
-- JSON、JavaScript、CSS 及靜態連結檢查通過。確認關閉預覽模式時新版頁面與資料端點回傳 404，既有單位網址仍可開啟。
+- JSON、JavaScript、CSS 及靜態連結檢查通過。關閉預覽模式時，原網站入口導向正式新版，簡報預覽頁與展示資料端點回傳 404。

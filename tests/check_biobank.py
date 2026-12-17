@@ -74,6 +74,14 @@ def main():
     config = replace(settings, admin_identity_claim='sub', system_admin_ids=('EXAMPLE_ROOT',))
     with TemporaryDirectory() as directory, patch.object(store, 'directory', Path(directory)), patch('backend.main.settings', config):
         public = TestClient(app)
+        with patch('backend.main.BIOBANK_UI_PREVIEW', False):
+            assert public.get('/unit.html?unit=biobank', follow_redirects=False).headers['location'] == './biobank.html'
+            assert public.get('/unit-about.html?unit=biobank', follow_redirects=False).headers['location'] == './biobank.html?page=about'
+            assert public.get('/biobank.html').status_code == 200
+            assert public.get('/biobank-preview-data.json').status_code == 404
+            assert public.get('/data/biobank-demo.json').status_code == 404
+            navigation = public.get('/data/biobank-navigation.json').json()
+            assert len(navigation) == 7 and sum(len(group['pages']) for group in navigation) == 16
         public_unit = next(item for item in public.get('/data/units.json').json() if item['id'] == 'biobank')
         assert public_unit == {key: value for key, value in unit.items() if key != 'updated_by'}
         local = []

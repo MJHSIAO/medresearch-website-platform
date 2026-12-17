@@ -73,8 +73,8 @@ settings = get_settings()
 BIOBANK_UI_PREVIEW = not settings.is_production and os.getenv("BIOBANK_UI_PREVIEW") == "1"
 PUBLIC_HTML_FILES = frozenset(
     path.name for path in PROJECT_ROOT.glob("*.html")
-    if path.name != "login.html" and (path.name != "biobank-demo.html" or BIOBANK_UI_PREVIEW)
-)
+    if path.name != "login.html"
+) | ({"biobank-demo.html"} if BIOBANK_UI_PREVIEW else set())
 oidc = OIDCManager(settings)
 sessions = InMemorySessionStore()
 app = FastAPI(title="醫學研究部網站 OAuth2 Backend", docs_url=None, redoc_url=None)
@@ -300,16 +300,18 @@ async def website_page(page_name: str, request: Request):
     filename = f"{page_name}.html"
     if filename not in PUBLIC_HTML_FILES:
         raise HTTPException(status_code=404)
-    if (BIOBANK_UI_PREVIEW and page_name in {"unit", "unit-about"} and
-            request.query_params.get("unit") == "biobank" and request.query_params.get("preview") != "legacy"):
+    if (page_name in {"unit", "unit-about"} and request.query_params.get("unit") == "biobank" and
+            not (BIOBANK_UI_PREVIEW and request.query_params.get("preview") == "legacy")):
         # The browser preserves the original fragment when the redirect target has none.
-        target = "./biobank-demo.html"
+        target = "./biobank-demo.html" if BIOBANK_UI_PREVIEW else "./biobank.html"
         if page_name == "unit-about":
             target += "?page=about"
         return RedirectResponse(url=target, status_code=307)
     if BIOBANK_UI_PREVIEW and page_name == "search" and request.query_params.get("preview") != "biobank":
         query = [(key, value) for key, value in request.query_params.multi_items() if key != "preview"]
         return RedirectResponse(url="./search.html?" + urlencode([*query, ("preview", "biobank")]), status_code=307)
+    if page_name == "biobank-demo":
+        return FileResponse(PROJECT_ROOT / "biobank.html", headers={"X-Robots-Tag": "noindex, nofollow"})
     return FileResponse(PROJECT_ROOT / filename)
 
 

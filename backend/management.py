@@ -600,6 +600,9 @@ def install(app, runtime, store):
 
     @app.get('/data/{kind}.json')
     async def public_data(kind: str):
+        if kind == 'biobank-navigation':
+            return FileResponse(store.source / 'biobank-navigation.json', media_type='application/json',
+                                headers={'Cache-Control': 'no-cache'})
         if kind == 'organization':
             chart = store.organization(store.read())
             chart['supervised'] = [item for item in chart['supervised']

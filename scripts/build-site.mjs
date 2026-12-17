@@ -6,7 +6,7 @@ const distRoot = join(projectRoot, "dist");
 const clientRoot = join(distRoot, "client");
 const serverRoot = join(distRoot, "server");
 const publicDirectories = ["admin-demo", "ai-center", "assets", "data"];
-const excludedPreviewFiles = new Set(["biobank-demo.html", "biobank-demo.json", "biobank-demo.css", "biobank-demo.js", "biobank-preview-editor.js"]);
+const excludedPreviewFiles = new Set(["biobank-demo.json", "biobank-preview-editor.js"]);
 
 await rm(distRoot, { recursive: true, force: true });
 await mkdir(clientRoot, { recursive: true });

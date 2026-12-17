@@ -34,6 +34,7 @@ def validate_overrides(value):
 
 def preview_content(source, unit):
     model = json.loads((source / 'biobank-demo.json').read_text(encoding='utf-8-sig'))
+    model['navigation'] = json.loads((source / 'biobank-navigation.json').read_text(encoding='utf-8-sig'))
     seeds = json.loads((source / 'units.json').read_text(encoding='utf-8-sig'))
     original = next(item for item in seeds if item['id'] == 'biobank')
     for field, target in (('full_description', 'intro'), ('purpose', 'purpose')):

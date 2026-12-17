@@ -1,0 +1,163 @@
+[
+  {
+    "id": "about",
+    "title": "關於本庫",
+    "icon": "book",
+    "pages": [
+      [
+        "about",
+        "單位介紹與成立宗旨",
+        "認識本庫宗旨、核心價值與發展目標。",
+        "About FEMH Biobank",
+        "單位介紹 成立宗旨 核心價值 發展目標"
+      ],
+      [
+        "organization",
+        "組織架構與倫理監督",
+        "查看組織分工與倫理委員會組成。",
+        "Organizational Structure & Ethical Oversight",
+        "主管 成員 組織架構 倫理委員會名單 倫理監督"
+      ]
+    ]
+  },
+  {
+    "id": "resources",
+    "title": "本庫資源",
+    "icon": "layers",
+    "pages": [
+      [
+        "resources",
+        "生物檢體與生物資料資源",
+        "查閱資源類型與累計登錄統計。",
+        "Biospecimen & Biological Data Resources",
+        "血液 組織 尿液 糞便 CDM 全基因體 微生物菌叢"
+      ],
+      [
+        "recruitment",
+        "歷年收案情形",
+        "依科部與研究計畫查閱收案數據。",
+        "Recruitment Overview",
+        "科部收案 個人型研究計畫 全院型研究計畫"
+      ]
+    ]
+  },
+  {
+    "id": "researchers",
+    "title": "研究人員專區",
+    "icon": "clipboard",
+    "pages": [
+      [
+        "application",
+        "研究運用申請流程",
+        "確認申請資格、審查方式、出庫與結案程序。",
+        "Research Application Process",
+        "入庫申請 收案申請與資格管理流程 一般審查 簡易審查 出庫 結案"
+      ],
+      [
+        "fees",
+        "收費標準暨繳費說明",
+        "查閱審查費、檢體與資料使用費及繳費方式。",
+        "Fee Schedule & Payment Instructions",
+        "審查費 收費標準 繳費 組織 DNA 複雜檢索 全基因體定序"
+      ],
+      [
+        "forms",
+        "申請辦法與表單",
+        "依申請階段查閱應備文件及審查期限。",
+        "Application Guidelines & Forms",
+        "研究計畫書 使用合約書 保密協議 撤案 表單下載"
+      ]
+    ]
+  },
+  {
+    "id": "participants",
+    "title": "參與者專區",
+    "icon": "shield",
+    "pages": [
+      [
+        "rights",
+        "參與者權益與保障",
+        "認識自主參與、知情同意與隱私保障。",
+        "Participant Rights & Protection",
+        "自主參與 知情同意 隱私 資訊安全 倫理監督"
+      ],
+      [
+        "consent",
+        "參與、退出及同意變更",
+        "了解參與方式、退出或變更同意的申請流程。",
+        "Participation, Withdrawal & Consent Changes",
+        "退出 變更同意 申請單 郵寄 生物檢體與生物資料銷毀"
+      ],
+      [
+        "faq",
+        "常見問題",
+        "查閱一般民眾與參與者常見問答。",
+        "Frequently Asked Questions",
+        "FAQ 參與方式 退出 檢體資料處理"
+      ]
+    ]
+  },
+  {
+    "id": "disclosure",
+    "title": "研究成果與公開資訊",
+    "icon": "chart",
+    "pages": [
+      [
+        "utilization",
+        "研究運用情形",
+        "查看審查通過及檢體、資料出庫數據。",
+        "Research Utilization",
+        "出庫案件統計 運用情形 棒圖 長條圖"
+      ],
+      [
+        "projects",
+        "研究計畫與研究成果",
+        "依年度查閱研究計畫及期刊論文。",
+        "Research Projects & Publications",
+        "歷年研究計畫 期刊 論文 研究成果"
+      ],
+      [
+        "benefits",
+        "商業運用利益回饋",
+        "查看累計回饋、捐贈金額及歷年紀錄。",
+        "Commercial Benefit Sharing",
+        "商業運用 回饋金 捐贈"
+      ],
+      [
+        "laws",
+        "相關法規",
+        "查閱人體生物資料庫、人體研究及個資保護規範。",
+        "Laws & Regulations",
+        "人體生物資料庫管理條例 人體研究法 個人資料保護"
+      ]
+    ]
+  },
+  {
+    "id": "news",
+    "title": "最新消息",
+    "icon": "news",
+    "pages": [
+      [
+        "news",
+        "最新公告",
+        "依年度或類別查看本庫對外公告。",
+        "Latest News & Announcements",
+        "歷史公告 最新消息 年度 類別"
+      ]
+    ]
+  },
+  {
+    "id": "contact",
+    "title": "聯絡我們",
+    "icon": "mail",
+    "pages": [
+      [
+        "contact",
+        "完整聯絡資訊",
+        "查閱聯絡方式、地址及服務諮詢入口。",
+        "Contact Us",
+        "電話 電子郵件 地址 服務時間"
+      ]
+    ]
+  }
+]

@@ -12,6 +12,8 @@
 
 在正式伺服器的專案目錄先確認目前分支與 Git 更新，目標為 `feature/medresearch-platform-v1`。處理完本機內容差異後，才以 fast-forward 方式取得 Git 新版。不要重建其他服務。
 
+人體生物資料庫新版部署後，`unit.html?unit=biobank` 會導向 `biobank.html`。可再驗證 `unit.html?unit=biobank#biobank-fees` 可到收費頁，且正式環境的 `biobank-demo.html` 回傳 404。見[新版及預覽資料範圍](biobank-ui-preview.md)。
+
 回到現有主 Compose 目錄，沿用原來相同的 project name 及主 Compose（下例 project name 須與現有 stack 相同）：
 
 ```bash
@@ -21,7 +23,7 @@ docker compose -p femh-genai-wwservice \
   up -d --build --force-recreate --no-deps medresearch-app
 ```
 
-本次修正版的公開版本端點是 `/medresearch/api/version`，必須回傳 `version: "2026.11.13.1"` 及 `management: "server_authorized"`。任何頁面亦帶有 `X-Medresearch-Version` 回應標頭。`healthz` 成功只表示服務存活，不代表已更新到此版。
+本次修正版的公開版本端點是 `/medresearch/api/version`，必須回傳 `version: "2026.12.17.1"` 及 `management: "server_authorized"`。任何頁面亦帶有 `X-Medresearch-Version` 回應標頭。`healthz` 成功只表示服務存活，不代表已更新到此版。
 
 本版新增管理中心瀏覽統計，開始記錄後保存於既有資料卷的 analytics/ 日期檔案。保留整個資料卷；不匯入任何本機測試統計。部署後用未登入瀏覽器開啟公開頁／文件下載，再進管理中心更新統計核對；管理員自身操作排除。詳見 [統計說明](analytics.md)。
 

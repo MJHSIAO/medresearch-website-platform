@@ -190,6 +190,14 @@
 
   document.addEventListener('DOMContentLoaded', async () => {
     try {
+      const params = new URLSearchParams(location.search);
+      const page = document.body.dataset.page;
+      if (params.get('unit') === 'biobank' && params.get('preview') !== 'legacy' &&
+          (page === 'unit' || page === 'unit-about')) {
+        const detail = page === 'unit-about' ? '?page=about' : '';
+        location.replace(`biobank.html${detail}${location.hash}`);
+        return;
+      }
       await renderUnits();
       await renderUnit();
       await renderUnitAbout();
