@@ -14,7 +14,9 @@ const index=search.buildIndex(load('site'),load('units'),load('people'),load('ne
 const organization=load('organization');
 organization.supervised.push({id:'hidden',label:'PRIVATE_SUPERVISED_PROBE',visibility:'internal',status:'active'});
 organization.supervised.push({id:'draft',label:'DRAFT_SUPERVISED_PROBE',visibility:'public',status:'draft'});
-const withSupervision=search.buildIndex(load('site'),load('units'),load('people'),load('news'),pages,documents,organization);
+const supervisedNews = ['public','internal'].map(visibility=>({id:'probe-'+visibility,title:'SupervisionProbe',owner_unit_id:'human-research-protection',visibility,status:'published'}));
+const withSupervision=search.buildIndex(load('site'),load('units'),load('people'),[...load('news'),...supervisedNews],pages,documents,organization);
+assert.deepEqual(Array.from(search.search(withSupervision,'SupervisionProbe'),n=>n.href),['./news-detail.html?id=probe-public']);
 assert.ok(search.search(withSupervision,'受試者保護中心').some(n=>n.type==='督導單位'&&n.href.endsWith('page=governance&supervised=human-research-protection')));
 for(const probe of ['PRIVATE_SUPERVISED_PROBE','DRAFT_SUPERVISED_PROBE'])assert.equal(search.search(withSupervision,probe).length,0);
 assert.ok(search.search(index,'周三芳').some(x=>x.href.includes('research-consultation')));

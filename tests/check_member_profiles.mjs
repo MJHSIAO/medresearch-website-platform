@@ -17,6 +17,10 @@ assert.doesNotMatch(simple,/member-education|member-publications|member-portrait
 const attack={...members[0],name:'<script>bad()</script>',profile:{...members[0].profile,introduction:'<img onerror=bad()>'}};
 const escaped=context.window.MedMemberProfile.render(attack,unit,1);
 assert.doesNotMatch(escaped,/<script>|<img onerror/);assert.match(escaped,/&lt;script&gt;/);
+const {detectDate}=context.window.MedMemberPublications;
+for(const [sample,month] of [['2026年5月','5'],['2026/11','11'],['(2026, Feb)','2'],['March 12, 2026','3'],['2026; 3:123',''],['2026. Development of markers',''],['2026. Marching','']]){
+  assert.equal(detectDate(sample).year,'2026');assert.equal(detectDate(sample).month,month);
+}
 const batch=context.window.MedMemberPublications.batch;
 assert.equal(batch('Author (2026). A.\n\nAuthor (2025). B.').length,2);
 assert.equal(batch('Author (2026). A.')[0].year,'2026');

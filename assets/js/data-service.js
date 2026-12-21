@@ -72,6 +72,14 @@
     const units = await getUnits();
     return units.find(unit => unit.id === id || unit.slug === id);
   }
+  function supervisedNewsUnits(organization) {
+    return (organization.supervised || []).filter(item => item.status === 'active' && isPublic(item))
+      .map(item => ({id:item.id, name:item.label, visibility:item.visibility, status:item.status}));
+  }
+  async function getNewsUnits() {
+    const [units, organization] = await Promise.all([getUnits(), load('organization').catch(() => ({}))]);
+    return units.concat(supervisedNewsUnits(organization));
+  }
   async function getNews() { return await load('news'); }
 
   function isPublic(item) {
@@ -130,7 +138,7 @@
   const statusLabels = { draft: '草稿', pending_review: '待確認', published: '已發布', expired: '已過期', archived: '已封存' };
 
   window.MedData = {
-    load, getUnits, getUnit, getNews, publicNews, isPublic, publicUnit,
+    load, getUnits, getUnit, getNewsUnits, supervisedNewsUnits, getNews, publicNews, isPublic, publicUnit,
     escapeHTML, formatDate, statusLabels, resolveUnitCards, departmentChart,
     formTopics, formDirectoryHref, formSource, siteFormHref
   };

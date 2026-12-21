@@ -8,7 +8,7 @@
   async function renderList() {
     const list = document.getElementById('news-results');
     if (!list) return;
-    const [all, units] = await Promise.all([D.getNews(), D.getUnits()]);
+    const [all, units] = await Promise.all([D.getNews(), D.getNewsUnits()]);
     const publicItems = D.publicNews(all, true).sort((a, b) => String(b.published_at).localeCompare(String(a.published_at)));
     const keyword = document.getElementById('news-keyword');
     const unit = document.getElementById('news-unit');
@@ -108,7 +108,7 @@
     const target = document.getElementById('news-detail');
     if (!target) return;
     const id = new URLSearchParams(location.search).get('id') || 'news-femh45-symposium';
-    const [all, units] = await Promise.all([D.getNews(), D.getUnits()]);
+    const [all, units] = await Promise.all([D.getNews(), D.getNewsUnits()]);
     const item = D.publicNews(all, true).find((entry) => entry.id === id);
     if (!item) {
       target.innerHTML = '<div class="empty-state"><h1>找不到這則公開消息</h1><p>消息可能尚未發布、僅限院內或不存在。</p><a class="button" href="news.html">返回最新消息</a></div>';

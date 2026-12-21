@@ -183,7 +183,7 @@
           (localAsset(unit.hero_image) ? `<img src="${e(unit.hero_image)}" alt="${e(unit.hero_alt || unit.name)}" loading="lazy">` : ''))
         + section('成立宗旨', publishedText(unit.purpose))
         + section('發展目標', steps(unit.goals || [])),
-      organization: () => section('組織架構', publishedText(organization?.intro) +
+      organization: () => section('組織架構', publishedText(organization?.intro) + publishedList(organization?.items) +
         (organization?.figures || []).filter(f => publicBlock(f) && localAsset(f.src)).map(f =>
           `<figure class="bb-official-org"><img src="${e(f.src)}" alt="${e(f.alt)}"><figcaption>${e(f.alt)}</figcaption></figure>`).join(''))
         + section('主管及成員', cards([...roster.map(p => [p.name, p.title]), ...memberSummaries.map(label => [label, ''])]))
@@ -213,11 +213,7 @@
         readMore('laws') + inquiries),
       consent: () => section('參與方式', consent ? documentDownload(consent) : inquiries)
         + section('退出及同意變更', '<p>若要辦理退出或變更同意使用範圍，請聯絡本庫取得適用表單及說明。</p>' + inquiries),
-      faq: () => faq([
-        ['在哪裡查詢參與者同意書？', '請至「參與、退出及同意變更」查閱公開文件。'],
-        ['如何洽詢退出或變更同意使用範圍？', '請聯絡本庫取得適用表單及辦理資訊。'],
-        ['研究人員如何查詢可運用的資源？', '請查看「本庫資源」及「研究運用申請流程」，或直接聯絡本庫。']
-      ]) + readMore('consent') + inquiries,
+      faq: () => faq(unit.biobank_faq ?? groups.find(group=>group.id==='participants').defaultFaq) + readMore('consent') + inquiries,
       utilization: () => {
         const data = historicalMetrics(stats, [['院內', /院內\s*([\d,]+)\s*件/, '件'],
           ['院外', /院外\s*([\d,]+)\s*件/, '件'], ['整合平台出庫案', /整合平台出庫案\s*([\d,]+)\s*件/, '件']]);
@@ -227,7 +223,7 @@
       projects: () => section('研究成果', publishedText(research?.intro) + publishedList(research?.items) + figureList(research?.figures)),
       benefits: () => section('商業運用利益回饋', (benefits ? documentDownload(benefits) : '') +
         linksList(old('laws')?.links?.filter(link => link.label.includes('商業運用利益回饋'))) + figureList(stats?.figures?.slice(1))),
-      laws: () => laws(old),
+      laws: () => publishedText(old('laws')?.intro) + laws(old),
       news: newsPage,
       contact: () => section('聯絡資訊', contactInfo({...unit.contact,extension:'',location:unit.contact.address}, true)) +
         section('服務諮詢', readMore('application') + readMore('rights'))
@@ -387,6 +383,8 @@
       ['人體研究及個人資料保護',link => /^(人體研究法|個人資料保護法)/.test(link.label)],
       ['相關規範及指引',link => /資訊安全規範|研究用人體檢體/.test(link.label)]
     ];
+    const other=links.filter(link=>!divisions.some(([,match])=>match(link)));
+    if(other.length)divisions.push(['其他相關法規',link=>other.includes(link)]);
     return divisions.map(([label, match]) => section(label, `<ul class="bb-links">${links.filter(match).map(link => '<li>' + sourceLink(link.label,link.href) + '</li>').join('')}</ul>`)).join('')
       + note('法規如有修訂，以主管機關及全國法規資料庫最新公告為準。');
   }
@@ -440,7 +438,7 @@
       utilization: () => utilization(m),
       projects: () => projects(m,old),
       benefits: () => benefits(m,old),
-      laws: () => laws(old),
+      laws: () => publishedText(old('laws')?.intro) + laws(old),
       news: newsPage,
       contact: () => section('聯絡資訊',contactInfo(m.contact,true) + `<p>${e(m.contact.days)} 服務時段待院方確認。</p>`) +
         section('服務諮詢',cards([['研究人員','資源查詢、研究運用申請、案件審查及出庫。'],['參與者及一般民眾','參與方式、權益及退出、變更同意使用範圍。']]) + readMore('application') + readMore('rights'))

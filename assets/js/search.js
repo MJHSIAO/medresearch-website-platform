@@ -41,10 +41,12 @@
         summary: text([person.title, person.bio]), body: text([unit.name,person.profile?.english_name,person.profile?.introduction,person.profile?.positions,person.profile?.education,person.profile?.experience,person.profile?.research_fields,person.profile?.honors,person.profile?.patents,person.profile?.legacy_activities]),
         href: person.profile?.enabled ? `${root()}/person.html?id=${encodeURIComponent(person.id)}` : unit.site_about_href ? `${root()}/${unit.site_about_href}` : `${unitHref(unit)}#unit-members`, newTab: true });
     }
+    const newsOwners = new Map(byId);
+    for (const unit of D.supervisedNewsUnits(organization)) newsOwners.set(unit.id, unit);
     for (const item of D.publicNews(news, true)) {
-      if (item.owner_unit_id !== 'medresearch' && !byId.has(item.owner_unit_id)) continue;
+      if (item.owner_unit_id !== 'medresearch' && !newsOwners.has(item.owner_unit_id)) continue;
       entries.push({ type: '最新消息', title: item.title, summary: item.summary,
-        body: text([item.content, item.body, item.category, item.published_at, D.formatDate(item.published_at), item.event_date]),
+        body: text([newsOwners.get(item.owner_unit_id)?.name, item.content, item.body, item.category, item.published_at, D.formatDate(item.published_at), item.event_date]),
         href: `${root()}/news-detail.html?id=${encodeURIComponent(item.id)}` });
     }
     // site.json is public site metadata, not administrative or draft content.
@@ -61,7 +63,7 @@
         faq:biobankPreview.faq, fees:[biobankPreview.fees.specimens,biobankPreview.fees.data],
         application:[biobankPreview.eligibility,biobankPreview.reviews],
         forms:biobankPreview.forms, contact:Object.values(biobankPreview.contact)} :
-        {about:[unit.full_description,unit.purpose,unit.goals],contact:Object.values(unit.contact || {})};
+        {about:[unit.full_description,unit.purpose,unit.goals],faq:unit.biobank_faq??biobankNavigation.find(g=>g.id==='participants')?.defaultFaq,contact:Object.values(unit.contact || {})};
       for (const group of biobankPreview?.navigation || biobankNavigation) {
         for (const [id,title,summary,english,keywords] of group.pages) {
           entries.push({type:biobankPreview ? '生物資料庫預覽' : unit.name,title,summary,body:text([unit.name,group.title,english,keywords,bodies[id]]),

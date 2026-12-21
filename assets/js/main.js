@@ -277,7 +277,10 @@
       serviceGrid.innerHTML = services.map((service) => `<article class="card service-card interactive"><span class="service-number">${D.escapeHTML(service.icon)} / RESOURCE</span><div><h3><a href="${root()}/${service.href}">${D.escapeHTML(service.title)}</a></h3><p>${D.escapeHTML(service.description)}</p></div></article>`).join('');
     }
     const homeNews = D.publicNews(rawNews, false).sort((a, b) => (Date.parse(b.published_at) || 0) - (Date.parse(a.published_at) || 0)).slice(0, 3);
-    if (newsGrid) newsGrid.innerHTML = homeNews.map((item) => newsCard(item, units)).join('');
+    if (newsGrid) {
+      const owners = await D.getNewsUnits();
+      newsGrid.innerHTML = homeNews.map((item) => newsCard(item, owners)).join('');
+    }
     if (unitGrid) {
       document.querySelectorAll('[data-unit-count]').forEach(node => { node.textContent = `${units.filter(D.publicUnit).length} 個隸屬單位`; });
       unitGrid.innerHTML = units

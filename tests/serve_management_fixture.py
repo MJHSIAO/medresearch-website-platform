@@ -37,7 +37,7 @@ def main():
             state['grants'] = {
                 'FIXTURE-UNIT': {'role': 'unit_admin', 'units': ['ai-center'], 'active': True},
                 'FIXTURE-SITE': {'role': 'site_admin', 'units': [], 'active': True},
-                'FIXTURE-MULTI': {'role': 'unit_admin', 'units': ['ai-center', 'core-laboratory'], 'active': True}}
+                'FIXTURE-MULTI': {'role': 'unit_admin', 'units': ['ai-center', 'core-laboratory'], 'supervised_units': ['biosafety'], 'active': True}}
             if args.biobank_documents_preview:
                 state['grants']['FIXTURE-BIOBANK']={'role':'unit_admin','units':['biobank'],'active':True}
             if args.department_preview:

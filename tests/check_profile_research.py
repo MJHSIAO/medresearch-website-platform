@@ -38,6 +38,18 @@ def main():
         assert manager.get(path+'?q=同年甲').json()['items'][0]['value']['runs']==[]
         for runs in ([{'text':'mismatch','bold':True}],[{'text':'同年甲','bold':'true'}],[{'text':'同年甲','html':'<script>bad()</script>'}]):
             assert manager.post(path,json={'items':[{**values[0],'runs':runs}]}).status_code==422
+        dated=[{'year':'2030','citation':text} for text in ('2030年1月','2030-12','(2030, May)','no month')]
+        assert manager.post(path,json={'items':dated}).status_code==200
+        assert manager.post(path,json={'items':[dict(dated[0],month='13')]}).status_code==422
+        papers=manager.get(path+'?year=2030').json()
+        assert [entry['value']['month'] for entry in papers['items']]==['12','5','1','']
+        ids=[entry['value']['id'] for entry in papers['items']][::-1]
+        order={'year':'2030','ids':ids,'revision':papers['order_revision']}
+        assert foreign.post(path+'/reorder',json=order).status_code==403
+        assert manager.post(path+'/reorder',json=dict(order,ids=ids[:-1]+[updated['id']])).status_code==422
+        assert manager.post(path+'/reorder',json=order).status_code==200
+        assert manager.post(path+'/reorder',json=order).status_code==409
+        assert [p['id'] for p in anon.get(f'/api/people/{identifier}/publications?year=2030').json()['items']]==ids
         entry=next(p for p in manager.get('/api/manage/content/people').json()['items'] if p['value']['id']==identifier)
         for profile in ({**entry['value']['profile'],'author_names':['x']*21},{**entry['value']['profile'],'honors':'字'*20001}):
             assert manager.put('/api/manage/content/people/'+identifier,json={**entry,'value':{**entry['value'],'profile':profile}}).status_code==422

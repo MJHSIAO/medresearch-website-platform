@@ -95,7 +95,24 @@ def main():
             assert 'internal-probe' not in published_ids and 'draft-probe' not in published_ids
         assert a.get(f'/api/manage/history/supervised/{first}').json()['items']
         assert any(row['kind'] == 'supervised' and row['id'] == first for row in a.get('/api/manage/audit').json()['items'])
+        route = '/api/manage/content/news/supervised-test'
+        upload = a.post('/api/manage/files/' + first, content=b'%PDF-1.4 test', headers={'content-type':'application/pdf'})
+        assert upload.status_code == 200, upload.text
+        news = {'unit': first, 'value': {'title': 'Supervised news', 'content': ['Test'],
+                'visibility': 'public', 'status': 'published',
+                'attachments': [{'name': 'Test PDF', 'href': upload.json()['url']}]}}
+        assert a.put(route, json={**news, 'unit': second}).status_code == 403
+        assert a.put('/api/manage/content/documents/not-allowed', json=news).status_code == 403
+        assert a.put(route, json={**news, 'unit': 'ai-center'}).status_code == 403
+        result = a.put(route, json=news)
+        assert result.status_code == 200, result.text
+        assert result.json()['value']['owner_unit_id'] == first
+        assert 'supervised-test' in TestClient(app).get('/data/news.json').text
+        assert any(row['id'] == 'supervised-test' for row in a.get('/api/manage/audit').json()['items'])
         assert supervised_grant(root, []).status_code == 200
+        assert a.put(route, json=result.json()).status_code == 403
+        assert a.get('/api/manage/files?unit=' + first).status_code == 403
+        assert 'supervised-test' not in a.get('/api/manage/content/news').text
         assert a.get(supervised_route).json()['items'] == []
         assert a.get(f'/api/manage/history/supervised/{first}').json()['items'] == []
         assert a.put(f'{supervised_route}/{first}', json=payload).status_code == 403
@@ -154,9 +171,9 @@ def main():
         assert quote('測試附件.pdf') in a.get(url).headers['content-disposition']
         foreign_upload = root.post('/api/manage/files/core-laboratory', content=b'%PDF-1.4\n other', headers={'content-type':'application/pdf'})
         assert foreign_upload.status_code == 200
-        assert len(root.get('/api/manage/files').json()['items']) == 11
-        assert len(dept.get('/api/manage/files').json()['items']) == 11
-        assert len(root.get('/api/manage/files?include_imported=false').json()['items']) == 2
+        assert len(root.get('/api/manage/files').json()['items']) == 12
+        assert len(dept.get('/api/manage/files').json()['items']) == 12
+        assert len(root.get('/api/manage/files?include_imported=false').json()['items']) == 3
         assert len(a.get('/api/manage/files').json()['items']) == 1
         assert a.get('/' + foreign_upload.json()['url']).status_code == 403
         current = next(i for i in a.get('/api/manage/content/news').json()['items'] if i['value']['id'] == 'test-news')

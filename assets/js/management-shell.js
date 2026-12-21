@@ -78,7 +78,7 @@
     window.addEventListener('resize',()=>{if(innerWidth>800)close();else sidebar.inert=!sidebar.classList.contains('open');});
     close();
     nav.onclick=event=>{const id=event.target.closest('[data-route]')?.dataset.route;if(id){close();onNavigate(id);}};
-    const unitName=id=>id==='medresearch'?'醫學研究部':session.units.find(u=>u.id===id)?.name||id||'—';
+    const unitName=id=>id==='medresearch'?'醫學研究部':(session.newsUnits||session.units).find(u=>u.id===id)?.name||id||'—';
     return {items,scope,unitName,
       select(id){const current=items.find(item=>item.id===id);nav.querySelectorAll('[data-route]').forEach(button=>{const active=button.dataset.route===id;button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});document.getElementById('breadcrumb-current').textContent=current?.label||'消息匯入';close();},
       valid:id=>items.some(item=>item.id===id),

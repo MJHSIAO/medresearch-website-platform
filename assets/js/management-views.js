@@ -18,7 +18,7 @@
     function newsTable(items){return table(['消息內容','所屬單位','狀態','更新日期',''],newsRows(items));}
     const auditFields = {
       name:'名稱',title:'標題',summary:'摘要',short_name:'單位簡稱',short_description:'單位摘要',
-      responsibilities:'主要任務',supervised_units:'督導單位介紹編輯授權',supplementary:'補充區塊',resource_links:'相關連結',
+      responsibilities:'主要任務',supervised_units:'督導單位介紹、消息與附件授權',supplementary:'補充區塊',resource_links:'相關連結',
       full_description:'完整介紹',purpose:'宗旨',description:'說明',bio:'簡介',profile:'個人介紹',
       enabled:'啟用個人介紹',photo_href:'照片',profile_href:'公開介紹連結',department_group:'本部顯示區域',
       education:'學歷',positions:'現職',experience:'經歷',english_name:'英文姓名／學位',
@@ -34,7 +34,7 @@
       published_at:'發布日期',expires_at:'到期日',event_date:'活動日期',featured:'首頁推薦',
       publications:'論文成果',citation:'引用文字',year:'年份',runs:'文字格式',person_id:'成員編號',
       text:'公告文字',href:'連結',active:'啟用狀態',role:'角色',units:'授權單位',unit_access:'此單位管理權限',
-      accent:'主色',width:'版面寬度',biobank_preview:'生物資料庫改版預覽',
+      accent:'主色',width:'版面寬度',biobank_faq:'生物資料庫常見問題',publication_order:'研究成果順序',biobank_preview:'生物資料庫改版預覽',
       statisticsDate:'統計截止日期',registrations:'累計登錄人次',specimens:'生物檢體總數',faq:'常見問題'
     };
     function logsHtml(items, expandable=false) {
@@ -126,7 +126,7 @@
     }
     async function showMedia(serial){
       const data=await api('manage/files');if(serial!==ticket)return;
-      const units=[...session.units];if(session.profile.role!=='unit_admin'&&!units.some(u=>u.id==='medresearch'))units.push({id:'medresearch',name:'醫學研究部'});
+      const units=[...(session.newsUnits||session.units)];if(session.profile.role!=='unit_admin'&&!units.some(u=>u.id==='medresearch'))units.push({id:'medresearch',name:'醫學研究部'});
       frame('共用檔案庫','查看授權單位的上傳檔案與原始匯入檔案；匯入項目直接沿用原檔案，不會建立重複副本。',`<section class="panel upload-panel"><form id="library-upload"><label>所屬單位<select name="unit">${units.map(u=>`<option value="${e(u.id)}">${e(u.name)}</option>`).join('')}</select></label><label>選擇檔案<input type="file" name="file" accept="image/png,image/jpeg,application/pdf" required></label><button type="submit" class="button primary">${icon('upload')}上傳檔案</button><p class="panel-subtitle">PNG、JPEG 或 PDF，每個檔案最多 ${uploadLimitMB} MB。上傳不會自動建立文件或消息；須由編輯器選用並發布。未被發布內容引用的上傳檔案不會公開。</p></form></section><div class="file-grid">${data.items.map(libraryCard).join('')||'<p class="empty">目前沒有可用檔案。</p>'}</div>`);
       const form=document.getElementById('library-upload');
       const input=form.elements.file,unitSelect=form.elements.unit,submit=form.querySelector('[type=submit]');

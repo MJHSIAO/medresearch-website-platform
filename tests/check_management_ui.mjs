@@ -35,10 +35,10 @@ try{
     assert.equal(await page.locator('.main-nav .auth-user-name,.main-nav .account-actions').count(),0);
     assert.match(await page.locator('#home-news .card').first().innerText(),new RegExp(firstTitle));
     assert.doesNotMatch(await page.locator('#home-news').innerText(),/SERVER-AI-DRAFT/);
-    assert.equal(await page.locator('#home-units .directory-card').count(),7);
+    assert.equal(await page.locator('#home-units .directory-card').count(),8);
     assert.equal(await page.locator('#home-units .unit-visual').count(),0);
-    assert.equal(await page.locator('#home-units .directory-primary .directory-arrow').count(),7);
-    assert.equal(await page.locator('#home-units .directory-source .external-label').count(),7);
+    assert.equal(await page.locator('#home-units .directory-primary .directory-arrow').count(),8);
+    assert.equal(await page.locator('#home-units .directory-source .external-label').count(),8);
     for(const width of [1440,768,320]){
       await page.setViewportSize({width,height:1000});
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -52,14 +52,14 @@ try{
   const homeDestinations=await visitor.locator('#home-units .directory-primary').evaluateAll(links=>links.map(a=>a.href));
   const cardScreens=await mkdtemp(join(tmpdir(),'medresearch-shared-cards-'));
   for(const width of [1440,768,320]){await visitor.setViewportSize({width,height:1000});await visitor.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));await visitor.locator('#home-units').evaluate(el=>{const section=el.closest('section');scrollTo({top:section.getBoundingClientRect().top+scrollY-document.getElementById('site-header').getBoundingClientRect().height-20,behavior:'instant'});});assert.ok(await visitor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'home unit cards '+width);if(width!==768)await visitor.screenshot({path:join(cardScreens,'home-'+width+'.png'),fullPage:false});}
-  await visitor.goto(base+'units.html');await visitor.locator('.directory-card').first().waitFor();assert.equal(await visitor.locator('.directory-card').count(),7);assert.equal(await visitor.locator('#units-grid .unit-visual').count(),0);
+  await visitor.goto(base+'units.html');await visitor.locator('.directory-card').first().waitFor();assert.equal(await visitor.locator('.directory-card').count(),8);assert.equal(await visitor.locator('#units-grid .unit-visual').count(),0);
   assert.deepEqual(await visitor.locator('#units-grid .directory-primary').evaluateAll(links=>links.map(a=>a.href)),homeDestinations);
-  assert.equal(await visitor.locator('#units-grid .directory-primary .directory-arrow').count(),7);assert.equal(await visitor.locator('#units-grid .directory-source .external-label').count(),7);
+  assert.equal(await visitor.locator('#units-grid .directory-primary .directory-arrow').count(),8);assert.equal(await visitor.locator('#units-grid .directory-source .external-label').count(),8);
   for(const link of await visitor.locator('.directory-card a').all()){assert.equal(await link.evaluate(el=>getComputedStyle(el).textDecorationLine),'none');await link.hover();assert.equal(await link.evaluate(el=>getComputedStyle(el).textDecorationLine),'none');}
   await visitor.mouse.move(0,0);await visitor.evaluate(()=>scrollTo(0,0));
   const unitScreens=await mkdtemp(join(tmpdir(),'medresearch-unit-directory-'));
   for(const width of [1920,1440,768,320]){await visitor.setViewportSize({width,height:1000});await visitor.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));assert.ok(await visitor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'unit directory '+width);assert.ok(await visitor.locator('.account-actions').evaluate(el=>innerWidth-el.getBoundingClientRect().right<=30));if(width===1440||width===320)await visitor.screenshot({path:join(unitScreens,'units-'+width+'.png'),fullPage:false});}
-  console.log('PASS unit directory: seven cards, no underlines including hover, viewport-right login and 1920/1440/768/320px. Screenshots:',unitScreens);
+  console.log('PASS unit directory: eight cards, no underlines including hover, viewport-right login and 1920/1440/768/320px. Screenshots:',unitScreens);
   // The browser hint cookie never grants a management link or role.
   await visitorContext.addCookies([{name:'medresearch_auth',value:'1',url:base}]);
   await checkPublic(visitor,'visitor','SERVER-AI-PUBLISHED');
@@ -133,6 +133,23 @@ try{
   assert.equal(await site.locator('[data-route=theme]').count(),0);assert.equal(await site.locator('[data-route=grants]').count(),1);
   await site.locator('[data-route=grants]').click();await site.getByRole('button',{name:'新增授權',exact:true}).click();assert.equal(await site.locator('#grant [name=role] option').count(),1);
   const {context:multiContext,page:multi}=await account('multi');const multiScope=await multi.locator('#unit-label').textContent();assert.ok(multiScope.includes('人工智慧中心')&&multiScope.includes('共同研究室'));
+  const {context:ordinaryContext,page:ordinary}=await account('ordinary');await checkPublic(ordinary,'ordinary','SERVER-SAVED-THROUGH-FORM');
+  await multi.locator('[data-route=news]').click();
+  await multi.getByRole('button',{name:'新增消息',exact:true}).click();
+  const owners=multi.locator('#news-editor select[name=unit]');
+  await owners.selectOption('biosafety');
+  assert.equal(await owners.locator('option:checked').textContent(),'生物安全委員會（督導單位）');
+  assert.equal(await owners.locator('option').count(),3);
+  await multi.locator('[name=title]').fill('SUPERVISED-NEWS');
+  await multi.locator('[name=summary]').fill('Test summary');
+  await multi.locator('[name=paragraphs]').fill('Test paragraph');
+  await multi.getByRole('button',{name:'發布',exact:true}).click();
+  await multi.getByRole('heading',{name:'編輯消息',exact:true}).first().waitFor();
+  await visitor.goto(base+'news.html?unit=biosafety');
+  await visitor.locator('#news-results').getByText('SUPERVISED-NEWS',{exact:true}).waitFor();
+  assert.equal(await visitor.locator('#news-unit').inputValue(),'biosafety');
+  await visitor.locator('#news-results a').first().click();
+  await visitor.locator('article').filter({hasText:'生物安全委員會'}).waitFor();
   const screenshots=await mkdtemp(join(tmpdir(),'medresearch-live-management-'));
   for(const width of [1440,768,320]){
     await unit.setViewportSize({width,height:1000});await unit.goto(base+'admin#news');await unit.locator('#news-table').waitFor();assert.ok(await unit.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'unit width '+width);
@@ -142,7 +159,6 @@ try{
   }
   await unit.locator('#menu-toggle').focus();await unit.keyboard.press('Enter');assert.equal(await unit.locator('#menu-toggle').getAttribute('aria-expanded'),'true');await unit.keyboard.press('Escape');assert.equal(await unit.locator('#menu-toggle').getAttribute('aria-expanded'),'false');
   assert.deepEqual(errors,[]);
-  const {context:ordinaryContext,page:ordinary}=await account('ordinary');await checkPublic(ordinary,'ordinary','SERVER-SAVED-THROUGH-FORM');
   await Promise.all([rootContext.close(),unitContext.close(),siteContext.close(),multiContext.close(),visitorContext.close(),ordinaryContext.close()]);
   console.log('PASS public navigation: visitor, ordinary, three managers, untrusted cookie, latest date before featured, draft excluded, 320/768/1440px');
   console.log('PASS live management UI: real API data, three roles and multi-unit scope, CRUD, uploads/library, grants, theme, legacy import, subpath, mobile navigation, 320/768/1440px');

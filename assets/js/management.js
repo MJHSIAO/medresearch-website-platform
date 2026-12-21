@@ -41,7 +41,7 @@
   function button(label, action, parent=workspace) {const b=document.createElement('button');b.type='button';b.className='button small';b.textContent=label;b.onclick=()=>Promise.resolve().then(action).catch(e=>message(e.message,true));parent.append(b);return b;}
   function field(key,label,value='',type='text'){if(key==='short_description')return `<label>${esc(label)}<textarea name="short_description" required rows="3" aria-describedby="unit-summary-help unit-summary-count">${esc(value)}</textarea></label><small id="unit-summary-help">1–100 字；用於醫研部首頁、隸屬單位與資源卡片，不會改動完整介紹。</small><p id="unit-summary-count" role="status"></p>`;return `<label>${esc(label)}${type==='textarea'?`<textarea name="${key}">${esc(value)}</textarea>`:`<input name="${key}" type="${type}" value="${esc(value)}">`}</label>`;}
   function options(values,current){return values.map(([v,l])=>`<option value="${esc(v)}" ${v===current?'selected':''}>${esc(l)}</option>`).join('');}
-  function unitOptions(current){current||=new URLSearchParams(location.search).get('unit');const units=[...session.units];if(session.profile.role!=='unit_admin'&&!units.some(u=>u.id==='medresearch'))units.push({id:'medresearch',name:'醫學研究部'});return options(units.map(u=>[u.id,u.name]),current);}
+  function unitOptions(current,choices=session.units){current||=new URLSearchParams(location.search).get('unit');const units=[...choices];if(session.profile.role!=='unit_admin'&&!units.some(u=>u.id==='medresearch'))units.push({id:'medresearch',name:'醫學研究部'});return options(units.map(u=>[u.id,u.name]),current);}
   function submit(form, action){form.onsubmit=async e=>{e.preventDefault();const b=form.querySelector('[type=submit]');b.disabled=true;try{await action();}catch(err){message(err.message,true);}finally{b.disabled=false;}};}
   async function list(kind){return views.render(kind);}
   function newEntry(kind){if(kind==='documents')return edit(kind,{value:{id:'doc-'+crypto.randomUUID(),title:'',summary:'',category:'申請表單',version:'1.0',status:'draft',visibility:'public',is_demo:false,file:{}},revision:null});return edit(kind,{value:{id:(kind==='news'?'news-':'person-')+crypto.randomUUID(),...(kind==='news'?{title:'',summary:'',category:'',content:[],visibility:'public',status:'draft',attachments:[],cover_image:'',cover_alt:'',published_at:'',expires_at:''}:{name:'',title:'',bio:'',visibility:'public'})},revision:null});}
@@ -67,7 +67,7 @@
     const saved = await api('manage/content/news');
     if(!views.isCurrent(serial))return;
     const existing = new Set(saved.items.map(entry => entry.value.id));
-    const authorized = new Set(session.units.map(unit => unit.id));
+    const authorized = new Set(session.newsUnits.map(unit => unit.id));
     if (session.profile.role !== 'unit_admin') authorized.add('medresearch');
     workspace.innerHTML = '<h2>匯入舊消息到伺服器</h2><p>這裡只讀取此瀏覽器原有的舊消息。請先預覽，再匯入為伺服器草稿；確認內容後可於「消息與發布」發布。匯入不會刪除舊資料，也不會自動覆蓋已有消息。</p>';
     if (skipped) { const p=document.createElement('p');p.textContent=`有 ${skipped} 筆格式不完整或重複資料未列入，原資料仍保留。`;workspace.append(p); }
@@ -84,9 +84,9 @@
   }
   function previewLegacyNews(item) {
     const serial=formRoute('news');
-    const preferred = session.units.some(unit => unit.id === item.owner_unit_id) ||
+    const preferred = session.newsUnits.some(unit => unit.id === item.owner_unit_id) ||
       (session.profile.role !== 'unit_admin' && item.owner_unit_id === 'medresearch') ? item.owner_unit_id : undefined;
-    workspace.innerHTML=`<h2>匯入舊消息：${esc(item.title)}</h2><p>${esc(item.summary || '')}</p>${item.content.map(p=>`<p>${esc(p)}</p>`).join('')}<p>匯入後保留原消息編號及原發布日期，先存為草稿；圖片與附件請在發布前核對，僅有瀏覽器預覽的檔案需要重新上傳。</p><form id="legacy-import"><label>所屬單位<select name="unit">${unitOptions(preferred)}</select></label><button type="submit">匯入為伺服器草稿</button></form>`;
+    workspace.innerHTML=`<h2>匯入舊消息：${esc(item.title)}</h2><p>${esc(item.summary || '')}</p>${item.content.map(p=>`<p>${esc(p)}</p>`).join('')}<p>匯入後保留原消息編號及原發布日期，先存為草稿；圖片與附件請在發布前核對，僅有瀏覽器預覽的檔案需要重新上傳。</p><form id="legacy-import"><label>所屬單位<select name="unit">${unitOptions(preferred,session.newsUnits)}</select></label><button type="submit">匯入為伺服器草稿</button></form>`;
     const form=document.getElementById('legacy-import');
     submit(form,async()=>{
       const result=await api(`manage/content/news/${encodeURIComponent(item.id)}`,'PUT',{
@@ -289,7 +289,23 @@
     if(!entry.revision)fields=`<label>所屬單位<select name="unit">${kind==='people'?options(session.units.map(u=>[u.id,u.name]),new URLSearchParams(location.search).get('unit')):unitOptions()}</select></label>`+fields;
     workspace.innerHTML=`<h2>編輯${names[kind]}</h2><form id="editor">${fields}<details><summary>進階內容欄位（服務、聯絡資料、段落、附件與選單等）</summary><p>保留原有欄位結構；上方表單欄位會覆蓋此處對應值。</p><label>完整內容 JSON<textarea name="advanced" rows="18">${esc(JSON.stringify(v,null,2))}</textarea></label></details><button type="submit">儲存${kind==='news'?'／套用發布狀態':''}</button></form><div id="edit-actions" class="actions"></div><div id="versions"></div>`;
     const form=document.getElementById('editor');
-    let biobankPreviewValues;
+    let biobankPreviewValues,applyBiobank;
+    if(kind==='units'&&v.id==='biobank'){
+      const host=document.createElement('div');
+      form.querySelector('details').before(host);
+      try{
+        const [navigation]=await Promise.all([
+          fetch(new URL('data/biobank-navigation.json',base)).then(r=>r.json()),
+          window.MedBiobankEditor||new Promise((resolve,reject)=>{
+            const script=document.createElement('script');
+            script.src=new URL('assets/js/biobank-editor.js',base);
+            script.onload=resolve;script.onerror=reject;document.head.append(script);
+          })
+        ]);
+        if(!views.isCurrent(serial))return;
+        applyBiobank=window.MedBiobankEditor.mount(host,v,navigation);
+      }catch(error){host.textContent='無法載入人體生物資料庫子頁編輯器，請重新整理。';}
+    }
     if(kind==='units'&&v.id==='biobank'&&session.biobank_ui_preview){
       const host=document.createElement('div');
       const save=form.querySelector('button[type="submit"]');
@@ -344,6 +360,7 @@
       for(const [key,type] of Object.entries(editable))value[key]=type==='number'?Number(form.elements[key].value):form.elements[key].value;
       for(const key of Object.keys(lists))if(form.elements['list_'+key])value[key]=form.elements['list_'+key].value.split('\n').filter(Boolean);
       if(kind==='units'){value.short_name=form.elements.short_name.value.trim();for(const key of ['person','phone','email','address']){value.contact||={};value.contact[key]=form.elements['contact_'+key].value;}}
+      if(applyBiobank)applyBiobank(value);
       if(biobankPreviewValues)value.biobank_preview=biobankPreviewValues();
       if(kind==='news'){value.content=form.elements.paragraphs.value.split(/\n\s*\n/).filter(Boolean);value.status=form.elements.status.value;if(form.elements.featured)value.featured=form.elements.featured.checked;}
       if(form.elements.visibility)value.visibility=form.elements.visibility.value;
@@ -381,7 +398,7 @@
     const canGrantSupervised=session.profile.role==='system_admin';
     if(canGrantSupervised){
       const scope=document.createElement('fieldset');
-      scope.innerHTML=`<legend>督導單位介紹編輯（選填）</legend>${session.supervised_units.map(unit=>`<label><input type="checkbox" name="supervised_units" value="${esc(unit.id)}" ${g.supervised_units?.includes(unit.id)?'checked':''}>${esc(unit.name)}</label>`).join('')}`;
+      scope.innerHTML=`<legend>督導單位介紹、消息發布與附件管理（選填）</legend>${session.supervised_units.map(unit=>`<label><input type="checkbox" name="supervised_units" value="${esc(unit.id)}" ${g.supervised_units?.includes(unit.id)?'checked':''}>${esc(unit.name)}</label>`).join('')}`;
       form.querySelector('fieldset').after(scope);
       const update=()=>{scope.hidden=scope.disabled=form.elements.role.value!=='unit_admin';};
       form.elements.role.addEventListener('change',update);update();
@@ -400,6 +417,7 @@
   }
   try{
     session=await api('manage');
+    session.newsUnits=[...session.units,...(session.supervised_units||[]).map(u=>({...u,name:u.name+'（督導單位）'}))];
     shell=window.MedManagementShell.create(session,base,id=>views.render(id).catch(error=>message(error.message,true)));
     views=window.MedManagementViews.create({session,base,api,shell,onEdit:edit,onNew:newEntry,onGrant:grantForm,onImport:legacyNews,message});
     document.getElementById('notifications').onclick=()=>views.render('news',true,'draft').catch(error=>message(error.message,true));

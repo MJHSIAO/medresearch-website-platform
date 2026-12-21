@@ -62,6 +62,36 @@ def public_member(store,state,identifier):
         raise HTTPException(404,'找不到公開的成員介紹')
     return person,unit
 
+MONTHS = 'january february march april may june july august september october november december'.split()
+MONTH_PATTERN = '(' + '|'.join(MONTHS + [name[:3] for name in MONTHS] + ['sept']) + r')\b'
+
+
+def citation_month(text, year):
+    if not year:
+        return ''
+    # Only infer months adjacent to the recorded year, never from volume/page numbers.
+    name = MONTH_PATTERN
+    match = re.search(r'\b' + year + r'[,.\s-]+' + name + r'|' + r'\b' + name + r'\.?\s+(?:\d{1,2},?\s+)?' + year + r'\b', text, re.I)
+    if match:
+        return str(next(i for i,name in enumerate(MONTHS,1) if name.startswith((match[1] or match[2]).lower())))
+    match = re.search(r'\b'+year+r'(?:\s*年\s*(0?[1-9]|1[012])\s*月|[-/](0?[1-9]|1[012])(?!\d))', text)
+    return str(int(match[1] or match[2])) if match else ''
+
+
+def ordered_publications(state, items, identifier):
+    rows = [dict(p, month=p['month'] if 'month' in p else citation_month(p['citation'], p.get('year')))
+            for p in items if p['person_id'] == identifier]
+    rows.sort(key=lambda p: (int(p.get('year') or 0), int(p['month'] or 0)), reverse=True)
+    # Replace only manually ordered slots. New records still enter by publication date.
+    by_id = {p['id']:p for p in rows}
+    for year, ids in state.get('publication_order', {}).get(identifier, {}).items():
+        manual = [by_id[i] for i in ids if i in by_id and by_id[i].get('year') == year]
+        slots = {p['id'] for p in manual}
+        sequence = iter(manual)
+        rows = [next(sequence) if p['id'] in slots else p for p in rows]
+    return rows
+
+
 def publication_value(value,person_id,identifier):
     if not isinstance(value,dict):raise HTTPException(422,'論文格式不正確')
     citation=value.get('citation','')
@@ -71,6 +101,10 @@ def publication_value(value,person_id,identifier):
     if year is None:year=''
     if not isinstance(year,str) or (year and not re.fullmatch(r'(18|19|20)\d{2}|2100',year)):
         raise HTTPException(422,'年份請填寫 1800–2100，或留空')
+    month=value['month'] if 'month' in value else citation_month(citation,year)
+    if not isinstance(month,str) or (month and (not year or not re.fullmatch(r'0?[1-9]|1[012]',month))):
+        raise HTTPException(422,'請先填年份，月份須為 1–12 或留空')
+    month=str(int(month)) if month else ''
     category=value.get('category','期刊論文')
     if not isinstance(category,str) or not 1<=len(category.strip())<=80:raise HTTPException(422,'成果類型最多 80 字')
     href=value.get('href','')
@@ -87,7 +121,7 @@ def publication_value(value,person_id,identifier):
         normalized.append({'text':run['text'],'bold':run.get('bold',False),'underline':run.get('underline',False)})
     if runs and ''.join(r['text'] for r in normalized)!=citation:
         raise HTTPException(422,'成果格式與引用文字不一致，請重新載入')
-    return {'id':identifier,'person_id':person_id,'citation':citation,'year':year,'category':category.strip(),'href':href,'runs':normalized}
+    return {'id':identifier,'person_id':person_id,'citation':citation,'year':year,'month':month,'category':category.strip(),'href':href,'runs':normalized}
 
 def install(app,runtime,store,context,body):
     from .management import allowed,revision,audit,now
@@ -97,15 +131,17 @@ def install(app,runtime,store,context,body):
         if not person:raise HTTPException(404,'成員不存在')
         if not allowed(actor,'people',person):raise HTTPException(403,'未獲授權的成員')
         return actor,person
-    def page_result(state,identifier,page,year,q,limit=20):
-        all_items=[p for p in store.collection(state,'publications') if p['person_id']==identifier]
+    def page_result(state,identifier,page,year,q,limit=20,manage=False):
+        all_items=ordered_publications(state,store.collection(state,'publications'),identifier)
         years=sorted({p['year'] for p in all_items if p.get('year')},reverse=True)
-        # Stable sort preserves the existing order within a year; undated records come last.
-        all_items.sort(key=lambda p:int(p.get('year') or 0),reverse=True)
         selected=[p for p in all_items if (not year or p.get('year')==year) and q.casefold() in p['citation'].casefold()]
         person=next(p for p in store.collection(state,'people') if p['id']==identifier)
         pages=max(1,(len(selected)+limit-1)//limit);page=min(max(page,1),pages)
-        return {'items':selected[(page-1)*limit:page*limit],'total':len(selected),'all_total':len(all_items),'page':page,'pages':pages,'years':years,'author_names':[person['name'],*person.get('profile',{}).get('author_names',[])]}
+        extra={}
+        if manage:
+            extra['order_revision']=revision([(p['id'],p.get('year'),p['month']) for p in all_items])
+            extra['order']=[[p['id'],p.get('year')] for p in all_items]
+        return {**extra,'items':selected[(page-1)*limit:page*limit],'total':len(selected),'all_total':len(all_items),'page':page,'pages':pages,'years':years,'author_names':[person['name'],*person.get('profile',{}).get('author_names',[])]}
     @app.get('/api/people/{identifier}')
     async def public_profile(identifier:str):
         state=store.read();person,unit=public_member(store,state,identifier)
@@ -118,8 +154,9 @@ def install(app,runtime,store,context,body):
     @app.get('/api/manage/people/{identifier}/publications')
     async def management_publications(identifier:str,request:Request,page:int=1,year:str='',q:str=''):
         state=store.read();person_scope(request,state,identifier)
-        data=page_result(state,identifier,page,year,q[:200])
-        data['items']=[{'value':p,'revision':revision(p)} for p in data['items']]
+        data=page_result(state,identifier,page,year,q[:200],manage=True)
+        originals={p['id']:p for p in store.collection(state,'publications') if p['person_id']==identifier}
+        data['items']=[{'value':p,'revision':revision(originals[p['id']])} for p in data['items']]
         return data
     @app.post('/api/manage/people/{identifier}/publications')
     async def add_publications(identifier:str,request:Request):
@@ -137,6 +174,24 @@ def install(app,runtime,store,context,body):
             audit(state, actor, '新增論文成果', 'people', identifier, person['unit_id'],
                   name=person['name'], after={'publications': added})
         return {'added':len(added)}
+    @app.post('/api/manage/people/{identifier}/publications/reorder')
+    async def reorder_publications(identifier:str,request:Request):
+        payload=await body(request)
+        with store.transaction() as state:
+            actor,person=person_scope(request,state,identifier,True)
+            current=page_result(state,identifier,1,'','',manage=True)
+            if payload.get('revision') != current['order_revision']:
+                raise HTTPException(409,'成果順序已更新，請重新搜尋後再排序')
+            year=payload.get('year')
+            before=[i for i,y in current['order'] if y==year]
+            after=payload.get('ids')
+            if not year or not before or not isinstance(after,list) or not all(isinstance(i,str) for i in after) or sorted(after)!=sorted(before):
+                raise HTTPException(422,'只能調整同一成員、同一年度的完整成果清單')
+            state.setdefault('publication_order',{}).setdefault(identifier,{})[year]=after
+            audit(state,actor,'調整研究成果順序','people',identifier,person['unit_id'],name=person['name'],
+                  before={'publication_order':before},after={'publication_order':after})
+        return {'ok':True}
+
     @app.api_route('/api/manage/people/{identifier}/publications/{publication_id}',methods=['PUT','DELETE'])
     async def change_publication(identifier:str,publication_id:str,request:Request):
         payload=await body(request)
@@ -146,6 +201,11 @@ def install(app,runtime,store,context,body):
             if not old:raise HTTPException(404,'論文不存在')
             if payload.get('revision')!=revision(old):raise HTTPException(409,'論文已更新，請重新載入')
             value=None if request.method=='DELETE' else {**old,**publication_value(payload.get('value'),identifier,publication_id),'updated_at':now()}
+            old_month=old.get('month',citation_month(old['citation'],old.get('year')))
+            if not value or (value['year'],value['month']) != (old.get('year'),old_month):
+                manual=state.get('publication_order',{}).get(identifier,{}).get(old.get('year'),[])
+                if publication_id in manual:
+                    manual.remove(publication_id)
             if not any(h['kind']=='publications' and h['id']==publication_id and h['value']==old for h in state['history']):
                 state['history'].append({'version':secrets.token_hex(12),'kind':'publications','id':publication_id,'value':copy.deepcopy(old),'time':old.get('updated_at',now())})
             if value:state['history'].append({'version':secrets.token_hex(12),'kind':'publications','id':publication_id,'value':copy.deepcopy(value),'time':now()})

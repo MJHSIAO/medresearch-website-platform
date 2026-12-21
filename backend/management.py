@@ -44,6 +44,10 @@ def owner(kind, item):
     return item.get('id') if kind == 'units' else item.get('unit_id') if kind == 'people' else item.get('owner_unit_id', 'medresearch')
 
 
+def news_owners(state, store):
+    return {u['id'] for kind in ('units', 'supervised') for u in store.collection(state, kind)} | {'medresearch'}
+
+
 def allowed(actor, kind, item):
     if actor['role'] == 'system_admin':
         return True
@@ -51,6 +55,8 @@ def allowed(actor, kind, item):
         return False
     if actor['role'] == 'site_admin':
         return True
+    if kind == 'news' and owner(kind, item) in actor.get('supervised_units', []):
+        return actor['role'] == 'unit_admin'
     if kind == 'supervised':
         return actor['role'] == 'unit_admin' and item.get('id') in actor.get('supervised_units', [])
     return actor['role'] == 'unit_admin' and kind in {'units', 'people', 'news', 'documents'} and owner(kind, item) in actor['units']
@@ -353,8 +359,8 @@ def install(app, runtime, store):
             unit = payload.get('unit')
             if unit is None and kind == 'documents' and actor['role'] == 'unit_admin' and len(actor['units']) == 1:
                 unit = actor['units'][0]
-            known = {u['id'] for u in store.collection(state, 'units')} | {'medresearch'}
-            if unit not in known or (actor['role'] == 'unit_admin' and unit not in actor['units']):
+            known = news_owners(state, store) if kind == 'news' else {u['id'] for u in store.collection(state, 'units')} | {'medresearch'}
+            if not isinstance(unit, str) or unit not in known:
                 raise HTTPException(403, '未獲授權的單位')
             value['unit_id' if kind == 'people' else 'owner_unit_id'] = unit
         elif not old:
@@ -417,6 +423,13 @@ def install(app, runtime, store):
             validate_groups(value['groups'])
         if kind == 'units' and 'special_sections' in value:
             validate_unit_sections(value['special_sections'])
+        if kind == 'units' and 'biobank_faq' in value:
+            faq = value['biobank_faq']
+            if identifier != 'biobank' or not isinstance(faq,list) or len(faq)>50 or any(
+                not isinstance(row,list) or len(row)!=2 or
+                any(not isinstance(text,str) or not 1<=len(text.strip())<=limit
+                    for text,limit in zip(row,(300,3000))) for row in faq):
+                raise HTTPException(422,'常見問題最多 50 組，每組須填寫問題（300 字內）及回答（3000 字內）')
         if kind == 'units' and 'biobank_preview' in value:
             if identifier != 'biobank' or not getattr(runtime, 'BIOBANK_UI_PREVIEW', False):
                 if value['biobank_preview'] != (old or {}).get('biobank_preview'):
@@ -439,7 +452,7 @@ def install(app, runtime, store):
         # Referencing an unpublished upload cannot be used to publish another unit's file.
         serialized = json.dumps(value, ensure_ascii=False)
         for file_id, metadata in state['files'].items():
-            if f'media/{file_id}' in serialized and actor['role'] == 'unit_admin' and metadata['unit'] not in actor['units']:
+            if f'media/{file_id}' in serialized and actor['role'] == 'unit_admin' and kind != 'news' and metadata['unit'] not in actor['units']:
                 raise HTTPException(403, '不能引用其他單位的上傳檔案')
         if kind == 'theme':
             if not re.fullmatch(r'#[0-9a-fA-F]{6}', str(value.get('accent', ''))) or str(value.get('width')) not in {'1100', '1200', '1320'}:
@@ -585,6 +598,8 @@ def install(app, runtime, store):
         return {'items': items}
 
     def audit_visible(actor, record):
+        if record['kind'] in {'news', 'files'}:
+            return allowed(actor, 'news', {'owner_unit_id': record.get('unit')})
         if record['kind'] == 'supervised':
             return allowed(actor, 'supervised', {'id': record['id']})
         return actor['role'] in {'site_admin', 'system_admin'} or record.get('unit') in actor['units']
@@ -648,7 +663,7 @@ def install(app, runtime, store):
         actor, _ = context(request, state, write=True)
         if not unit and actor['role'] == 'unit_admin' and len(actor['units']) == 1:
             unit = actor['units'][0]
-        if not allowed(actor, 'news', {'owner_unit_id': unit}) or unit not in {u['id'] for u in store.collection(state, 'units')} | {'medresearch'}:
+        if not allowed(actor, 'news', {'owner_unit_id': unit}) or unit not in news_owners(state, store):
             raise HTTPException(403)
         data = bytearray()
         async for chunk in request.stream():

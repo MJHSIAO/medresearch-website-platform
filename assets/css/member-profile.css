@@ -12,3 +12,7 @@
 .member-publication-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:20px 24px;flex:1 1 auto}
 .member-publication-body>p:first-child{margin-top:0}
 @media(max-width:700px){.member-publication-header{padding:14px 16px;gap:10px}.member-publication-header h2{font-size:19px}.member-publication-body{padding:16px}}
+
+.member-publication-dialog .publication-items .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pub-grip{display:inline-grid;place-items:center;user-select:none}
+.pub-drop{outline:2px dashed #287953;background:#eef8f2}
