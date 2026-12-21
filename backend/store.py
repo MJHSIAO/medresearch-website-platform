@@ -221,6 +221,31 @@ class Store:
             state.setdefault('migrations', []).append(release)
             self._write(state)
 
+    def upgrade_biobank_home_reference(self):
+        """Apply the approved biobank homepage figures and contact details once."""
+        release = 'biobank-home-reference-v1'
+        path = self.directory / 'state.json'
+        if not path.exists():
+            return
+        with self.lock:
+            state = self.read()
+            if release in state.get('migrations', []):
+                return
+            unit = next((u for u in state['content'].get('units', []) if u['id'] == 'biobank'), None)
+            if unit is None:
+                return
+            seeds = json.loads((self.source / 'units.json').read_text(encoding='utf-8-sig'))
+            seed = next(u for u in seeds if u['id'] == 'biobank')
+            contact = unit.setdefault('contact', {})
+            for field in ('phone', 'email', 'address'):
+                contact[field] = seed['contact'][field]
+            unit.setdefault('biobank_home_statistics', seed['biobank_home_statistics'])
+            backup = self.directory / f'state.before-{release}.json'
+            if not backup.exists():
+                backup.write_bytes(path.read_bytes())
+            state.setdefault('migrations', []).append(release)
+            self._write(state)
+
     def upgrade_department(self):
         """Append the newly supported parent unit/people once, never overwrite edits."""
         release = 'department-members-2026-11-23'

@@ -70,6 +70,23 @@ def main():
         assert (Path(directory) / 'state.before-biobank-intake-2026-12-08.json').read_bytes() == original
         isolated.upgrade_biobank_intake()
         assert isolated.read() == migrated
+        migrated_unit = next(item for item in migrated['content']['units'] if item['id'] == 'biobank')
+        migrated_unit.pop('biobank_home_statistics', None)
+        migrated_unit['contact']['phone'] = '舊聯絡電話'
+        isolated._write(migrated)
+        original = (Path(directory) / 'state.json').read_bytes()
+        isolated.upgrade_biobank_home_reference()
+        updated = isolated.read()
+        updated_unit = next(item for item in updated['content']['units'] if item['id'] == 'biobank')
+        assert updated_unit['contact'] == unit['contact']
+        assert updated_unit['biobank_home_statistics'] == unit['biobank_home_statistics']
+        assert updated_unit['full_description'] == migrated_unit['full_description']
+        assert updated['grants'] == migrated['grants']
+        assert (Path(directory) / 'state.before-biobank-home-reference-v1.json').read_bytes() == original
+        updated_unit['contact']['phone'] = '管理員後續更新的電話'
+        isolated._write(updated)
+        isolated.upgrade_biobank_home_reference()
+        assert isolated.read() == updated
 
     config = replace(settings, admin_identity_claim='sub', system_admin_ids=('EXAMPLE_ROOT',))
     with TemporaryDirectory() as directory, patch.object(store, 'directory', Path(directory)), patch('backend.main.settings', config):

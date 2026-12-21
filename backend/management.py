@@ -4,7 +4,7 @@ import hashlib
 import json
 import re
 import secrets
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from urllib.parse import urlsplit, unquote
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse, FileResponse, Response
@@ -398,7 +398,7 @@ def install(app, runtime, store):
                         continue
                     if before is old and kind == 'pages' and key == 'groups':
                         continue
-                    if before is old and kind == 'units' and key in {'special_sections', 'biobank_preview'}:
+                    if before is old and kind == 'units' and key in {'special_sections', 'biobank_preview', 'biobank_home_statistics'}:
                         continue
                     shape(child, after[key])
             elif isinstance(before, list):
@@ -430,6 +430,24 @@ def install(app, runtime, store):
                 any(not isinstance(text,str) or not 1<=len(text.strip())<=limit
                     for text,limit in zip(row,(300,3000))) for row in faq):
                 raise HTTPException(422,'常見問題最多 50 組，每組須填寫問題（300 字內）及回答（3000 字內）')
+        if kind == 'units' and 'biobank_home_statistics' in value:
+            stats = value['biobank_home_statistics']
+            groups = {'resources', 'recruitment', 'utilization', 'projects', 'benefits'}
+            if identifier != 'biobank' or not isinstance(stats, dict) or stats.keys() != groups | {'as_of'}:
+                raise HTTPException(422, '生物資料庫首頁統計欄位不正確')
+            try:
+                stamp = stats['as_of']
+                if date.fromisoformat(stamp).isoformat() != stamp:
+                    raise ValueError()
+            except (TypeError, ValueError):
+                raise HTTPException(422, '統計日期須為 YYYY-MM-DD') from None
+            if any(not isinstance(stats[group], list) or len(stats[group]) > 10 or any(
+                    not isinstance(row, list) or len(row) != 3 or
+                    not isinstance(row[0], str) or not row[0].strip() or
+                    type(row[1]) is not int or not 0 <= row[1] <= 999_999_999 or
+                    not isinstance(row[2], str) or not row[2].strip()
+                    for row in stats[group]) for group in groups):
+                raise HTTPException(422, '首頁統計須填寫名稱、非負整數及單位')
         if kind == 'units' and 'biobank_preview' in value:
             if identifier != 'biobank' or not getattr(runtime, 'BIOBANK_UI_PREVIEW', False):
                 if value['biobank_preview'] != (old or {}).get('biobank_preview'):
