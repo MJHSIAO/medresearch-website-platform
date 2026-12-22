@@ -4,10 +4,11 @@
   function mount(host,unit,navigation){
     const e=window.MedManagementShell.esc;
     const updates=[];
-    function text(parent,label,object,key,multiline=false){
+    function text(parent,label,object,key,multiline=false,type='text'){
       const wrap=document.createElement('label');
       wrap.textContent=label;
       const input=document.createElement(multiline?'textarea':'input');
+      if(!multiline)input.type=type;
       const present=Object.hasOwn(object,key),original=object[key]??'';
       input.value=Array.isArray(original)?original.join('\n'):original;
       const initial=input.value;
@@ -15,32 +16,126 @@
       wrap.append(input);parent.append(wrap);
       updates.push(()=>{
         if(initial===input.value){if(present)object[key]=original;else delete object[key];return;}
-        object[key]=Array.isArray(original)?input.value.split('\n').filter(s=>s.trim()):input.value;
+        object[key]=Array.isArray(original)?input.value.split('\n').filter(s=>s.trim()):type==='number'?input.valueAsNumber:input.value;
       });
       return input;
     }
     const sections=structuredClone(unit.special_sections||[]);
     const destinations={organization:'organization',flow:'application',fees:'fees',forms:'forms',laws:'laws',statistics:'recruitment',research:'projects'};
-    host.innerHTML=`<h3>人體生物資料庫｜子頁內容</h3>
-      <p>下方欄位與官網共用資料。修改後請按表單底部的「儲存」，再重新載入前台。成員、消息及下載文件請到各自的管理頁面維護。</p>
-      <label>查看官網頁面<select data-preview>${navigation.map(g=>`<optgroup label="${e(g.title)}">${g.pages.map(([id,title])=>`<option value="${e(id)}">${e(title)}</option>`).join('')}</optgroup>`).join('')}</select></label>
-      <a data-link target="_blank" rel="noopener">查看選取的公開頁面 ↗</a>`;
-    const select=host.querySelector('select');
-    select.onchange=()=>{host.querySelector('a').href='biobank.html?page='+encodeURIComponent(select.value);};
-    select.onchange();
-    function block(title,page){
+    const form=host.closest('form');
+    host.className='biobank-editor';
+    host.innerHTML=`<h3>人體生物資料庫網站內容</h3>
+      <p>依前台順序維護首頁卡片與子頁。修改完成後，按「儲存」即可在公開頁看到更新。</p>
+      <p><a href="biobank.html" target="_blank" rel="noopener">查看生庫首頁 ↗</a></p>
+      <nav aria-label="網站內容區塊" class="biobank-editor-jump"></nav>
+      <div data-biobank-sections></div>`;
+    const jump=host.querySelector('nav');
+    const groupsHost=host.querySelector('[data-biobank-sections]');
+    const cardPanels=new Map();
+    const homeCopy=structuredClone(unit.biobank_home_copy||{});
+    const statistics=structuredClone(unit.biobank_home_statistics);
+    function block(parent,title,page){
       const box=document.createElement('details');
-      box.innerHTML=`<summary>${e(title)}</summary><p><a href="biobank.html?page=${encodeURIComponent(page)}" target="_blank" rel="noopener">查看公開頁面 ↗</a></p>`;
-      host.append(box);return box;
+      box.innerHTML=`<summary>${e(title)}</summary>${page?`<p><a href="biobank.html?page=${encodeURIComponent(page)}" target="_blank" rel="noopener">查看對應子頁 ↗</a></p>`:''}`;
+      parent.append(box);return box;
     }
+    function heading(parent,title){
+      const h=document.createElement('h4');
+      h.textContent=title;
+      parent.append(h);
+    }
+    function moveField(parent,name,label){
+      const input=form.elements.namedItem(name);
+      const wrap=input?.closest('label');
+      if(!wrap)return;
+      if(label)wrap.firstChild.textContent=label;
+      parent.append(wrap);
+      if(name==='short_description'){
+        const help=form.querySelector('#unit-summary-help');
+        help.textContent='1–100 字，首頁開頭與單位介紹卡共用。';
+        parent.append(help,form.querySelector('#unit-summary-count'));
+      }
+    }
+    for(const group of navigation){
+      const panel=block(groupsHost,group.title);
+      panel.className='biobank-editor-group';
+      panel.open=group.id==='about';
+      const button=document.createElement('button');
+      button.type='button';button.textContent=group.title;
+      button.onclick=()=>{panel.open=true;panel.querySelector('summary').focus();};
+      jump.append(button);
+      for(const [id,title,intro] of group.pages){
+        if(id==='rights')continue;
+        const defaults={title,intro,...group.homeCards?.[id]};
+        const original=unit.biobank_home_copy?.[id]||{};
+        const card={...structuredClone(defaults),...structuredClone(original)};
+        const area=block(panel,card.title,id);
+        cardPanels.set(id,area);
+        heading(area,'首頁卡片');
+        const titleInput=text(area,'卡片小標',card,'title');
+        titleInput.required=true;titleInput.maxLength=100;
+        if(id==='about')moveField(area,'short_description','首頁介紹');
+        else text(area,'卡片摘要',card,'intro',true).maxLength=500;
+        for(const [index,tile] of (card.tiles||[]).entries()){
+          text(area,`重點 ${index+1} 小標`,tile,0).maxLength=100;
+          text(area,`重點 ${index+1} 說明`,tile,1,true).maxLength=500;
+        }
+        updates.push(()=>{
+          const values={...original};
+          for(const key of Object.keys(defaults)){
+            if(id==='about'&&key==='intro')continue;
+            if(JSON.stringify(card[key])!==JSON.stringify(defaults[key]))values[key]=card[key];
+            else delete values[key];
+          }
+          if(Object.keys(values).length)homeCopy[id]=values;
+          else delete homeCopy[id];
+        });
+        if(statistics?.[id]){
+          const metricArea=block(area,'首頁與子頁共用統計');
+          if(id==='resources'){
+            text(metricArea,'資源、收案及運用統計截止日期',statistics,'as_of',false,'date').required=true;
+          }
+          for(const row of statistics[id]){
+            const line=document.createElement('div');
+            line.className='biobank-editor-stat';
+            metricArea.append(line);
+            text(line,'統計名稱',row,0).required=true;
+            const amount=text(line,row[0]+'數值',row,1,false,'number');
+            amount.min='0';amount.max='999999999';amount.step='1';amount.required=true;
+            text(line,'單位',row,2).required=true;
+          }
+        }
+      }
+    }
+    const about=cardPanels.get('about');
+    about.open=true;
+    moveField(about,'purpose','成立宗旨（首頁與子頁共用）');
+    heading(about,'單位介紹與成立宗旨子頁');
+    moveField(about,'full_description','單位完整介紹');
+    moveField(about,'list_goals');
+    moveField(cardPanels.get('resources'),'list_research_fields','生物檢體與生物資料資源子頁的研究領域');
+    const contact=cardPanels.get('contact');
+    heading(contact,'首頁與聯絡我們子頁共用資料');
+    for(const [key,label] of [['phone','聯絡電話與分機'],['email','電子郵件'],['address','聯絡地址']])moveField(contact,'contact_'+key,label);
+    cardPanels.get('news').insertAdjacentHTML('beforeend','<p>首頁與最新公告子頁共用已公開的公告。</p><p><a href="#news">前往消息與發布</a></p>');
+    cardPanels.get('forms').insertAdjacentHTML('beforeend','<p><a href="#documents">前往單位文件與表單</a></p>');
+    cardPanels.get('organization').insertAdjacentHTML('beforeend','<p><a href="#people">前往單位成員</a></p>');
+    cardPanels.get('consent').insertAdjacentHTML('beforeend','<p>參與者同意書由單位文件與表單維護。現有參與者權益頁可由前台導覽進入。</p><p><a href="#documents">前往單位文件與表單</a> · <a href="biobank.html?page=rights" target="_blank" rel="noopener">查看參與者權益與保障 ↗</a></p>');
+    form.addEventListener('invalid',event=>{
+      for(let parent=event.target.parentElement;parent&&parent!==form;parent=parent.parentElement){
+        if(parent.tagName==='DETAILS')parent.open=true;
+      }
+    },true);
     for(const s of sections){
       const key=s.id.replace(/^biobank-/,'');
       if(!Object.hasOwn(destinations,key))continue;
-      const box=block(s.title,destinations[key]);
+      const panel=cardPanels.get(destinations[key]);
+      const box=block(panel,key==='statistics'?'已公開的歷史統計明細':cardPanels.get(destinations[key]).querySelector('summary').textContent+'子頁');
       text(box,'說明',s,'intro',true);
       if(key==='statistics'){
-        box.insertAdjacentHTML('beforeend','<p>首頁與收案、運用圖表依下列文字統計。請保留名稱、日期格式及單位，僅修改數字。歷史圖片不會隨數字改變。</p>');
-        s.items.forEach((_,i)=>text(box,i<2?'收案統計 '+(i+1):'運用統計 '+(i-1),s.items,i,true));
+        box.insertAdjacentHTML('beforeend','<p>以下是詳細頁保留的歷史統計說明。首頁數字請用對應卡片的統計欄位修改。</p>');
+        const utilization=block(cardPanels.get('utilization'),'已公開的歷史運用統計');
+        (s.items||[]).forEach((_,i)=>text(i<2?box:utilization,i<2?'收案統計 '+(i+1):'運用統計 '+(i-1),s.items,i,true));
       }else if(key!=='forms'&&key!=='laws'&&s.items)text(box,'內容（每行一項）',s,'items',true);
       if(s.intake){
         const intake=s.intake;
@@ -56,7 +151,7 @@
         }
       }
       for(const table of s.tables||[]){
-        const group=block(table.caption,'fees');box.append(group);
+        const group=block(box,table.caption);
         text(group,'表格標題',table,'caption');
         table.rows.forEach((row,index)=>{
           const line=document.createElement('div');line.className='grid';group.append(line);
@@ -69,7 +164,7 @@
         if(key!=='laws')text(box,'連結說明',link,'note',true);
       }
     }
-    const faq=block('常見問題','faq');
+    const faq=block(cardPanels.get('faq'),'首頁與常見問題子頁共用問答');
     const rows=structuredClone(unit.biobank_faq??navigation.find(g=>g.id==='participants').defaultFaq);
     const original=JSON.stringify(rows);
     const add=document.createElement('button');add.type='button';add.textContent='新增問題';faq.append(add);
@@ -85,6 +180,14 @@
     add.onclick=()=>{const row=['',''];rows.push(row);append(row).focus();};
     return value=>{
       updates.forEach(update=>update());
+      for(const [key,content,baseline] of [
+        ['biobank_home_copy',homeCopy,unit.biobank_home_copy||{}],
+        ['biobank_home_statistics',statistics,unit.biobank_home_statistics]
+      ]){
+        if(JSON.stringify(content)===JSON.stringify(baseline))continue;
+        if(JSON.stringify(value[key])!==JSON.stringify(unit[key]))throw Error('請分開儲存進階 JSON 與首頁欄位，以免覆蓋變更。');
+        value[key]=content;
+      }
       if(JSON.stringify(sections)!==JSON.stringify(unit.special_sections||[])){
         if(JSON.stringify(value.special_sections)!==JSON.stringify(unit.special_sections))throw Error('請分開儲存進階 JSON 與子頁內容，以免覆蓋變更。');
         value.special_sections=sections;

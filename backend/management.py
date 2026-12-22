@@ -398,7 +398,7 @@ def install(app, runtime, store):
                         continue
                     if before is old and kind == 'pages' and key == 'groups':
                         continue
-                    if before is old and kind == 'units' and key in {'special_sections', 'biobank_preview', 'biobank_home_statistics'}:
+                    if before is old and kind == 'units' and key in {'special_sections', 'biobank_preview', 'biobank_home_statistics', 'biobank_home_copy'}:
                         continue
                     shape(child, after[key])
             elif isinstance(before, list):
@@ -430,6 +430,28 @@ def install(app, runtime, store):
                 any(not isinstance(text,str) or not 1<=len(text.strip())<=limit
                     for text,limit in zip(row,(300,3000))) for row in faq):
                 raise HTTPException(422,'常見問題最多 50 組，每組須填寫問題（300 字內）及回答（3000 字內）')
+        if kind == 'units' and 'biobank_home_copy' in value:
+            home_copy = value['biobank_home_copy']
+            if identifier != 'biobank' or not isinstance(home_copy, dict):
+                raise HTTPException(422, '首頁卡片文字只適用於人體生物資料庫')
+            groups = json.loads((store.source / 'biobank-navigation.json').read_text(encoding='utf-8-sig'))
+            cards = {page[0]: group.get('homeCards', {}).get(page[0], {}) for group in groups
+                     for page in group['pages'] if page[0] != 'rights'}
+            for page, copy_fields in home_copy.items():
+                if page not in cards or not isinstance(copy_fields, dict) or copy_fields.keys() - {'title', 'intro', 'tiles'}:
+                    raise HTTPException(422, '首頁卡片欄位不正確')
+                for field, limit in (('title', 100), ('intro', 500)):
+                    if field in copy_fields and (not isinstance(copy_fields[field], str) or len(copy_fields[field]) > limit
+                            or (field == 'title' and not copy_fields[field].strip())):
+                        raise HTTPException(422, '首頁卡片小標須填寫，摘要最多 500 字')
+                if 'tiles' not in copy_fields:
+                    continue
+                tiles = copy_fields['tiles']
+                if (not cards[page].get('tiles') or not isinstance(tiles, list) or len(tiles) != len(cards[page]['tiles']) or any(
+                        not isinstance(row, list) or len(row) != 2 or any(
+                            not isinstance(text, str) or len(text) > limit for text, limit in zip(row, (100, 500))
+                        ) for row in tiles)):
+                    raise HTTPException(422, '首頁卡片重點須保留原欄位數量，小標最多 100 字，說明最多 500 字')
         if kind == 'units' and 'biobank_home_statistics' in value:
             stats = value['biobank_home_statistics']
             groups = {'resources', 'recruitment', 'utilization', 'projects', 'benefits'}

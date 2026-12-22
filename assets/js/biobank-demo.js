@@ -103,52 +103,40 @@
       <a href="news-detail.html?id=${encodeURIComponent(item.id)}">${e(item.title)}</a></li>`).join('')}</ul>`;
   }
 
-  function homeCards(unit, m, news) {
+  function homeCards(unit, m, news, cardSettings) {
     const announcements = news.filter(n => n.status === 'published').slice(0, 3);
-    const tiles = entries => `<div class="bb-home-tiles">${entries.map(([title, description]) =>
+    const tiles = id => `<div class="bb-home-tiles">${(cardSettings[id]?.tiles || []).map(([title, description]) =>
       `<div><strong>${e(title)}</strong><p>${e(description)}</p></div>`).join('')}</div>`;
     const recruitment = preview ? m.recruitment.map(row => [row.label,row.total,'人次']) : recruitmentMetrics(m.stats);
     const utilization = preview ? useMetrics(m).slice(1) : utilizationMetrics(m.stats);
     const faqs = preview ? m.faq : publishedFaq(unit);
     return {
       about: {intro:m.intro, body:`<div class="bb-home-purpose"><strong>成立宗旨</strong>${publishedText(m.purpose)}</div>`},
-      organization: {body:tiles([
-        ['組織架構','了解本庫隸屬關係與各組分工。'], ['專業團隊','查閱主管及成員。'], ['倫理監督','查看倫理監督與委員會資訊。']
-      ])},
+      organization: {body:tiles('organization')},
       resources: {body:preview ? metrics(resourceMetrics(m)) + date(m.statisticsDate) : publishedSummary(unit, 'resources') || publicResourceSummary(m.stats)},
       recruitment: {body:(!preview && publishedSummary(unit, 'recruitment')) ||
         metricsIfPresent(recruitment) + statisticsDate(preview ? m.statisticsDate : historicalDate(m.stats))},
-      application: {body:tiles([
-        ['申請與審查','查閱研究運用、送件及審查資訊。'], ['出庫與追蹤','查閱檢體或資料交付與結案說明。']
-      ])},
-      forms: {body:tiles([
-        ['申請辦法','查閱適用的規定及送件資訊。'], ['表單下載','查看已公開的申請文件與版本。']
-      ])},
-      fees: {title:'收費標準', body:tiles([
-        ['倫理審查費','依申請類型查閱審查費用。'], ['檢體使用費','依檢體種類及規格查閱。'], ['資料使用費','依資料種類及申請類別查閱。']
-      ])},
-      consent: {body:tiles([
-        ['如何參與','查閱參與者同意書。'], ['退出或變更同意','聯絡本庫取得適用表單與辦理說明。']
-      ])},
+      application: {body:tiles('application')},
+      forms: {body:tiles('forms')},
+      fees: {body:tiles('fees')},
+      consent: {body:tiles('consent')},
       faq: {body:faqs.length ? faq(faqs.slice(0, 4)) : ''},
       utilization: {body:(!preview && publishedSummary(unit, 'utilization')) ||
         (utilization.length ? metrics(utilization) + (preview ? date(m.statisticsDate) : '') : '')},
-      projects: {body:(!preview && publishedSummary(unit, 'projects')) || tiles([
-        ['研究計畫','查看本庫公開的研究運用資訊。'], ['研究成果','查閱已公開的研究成果摘要。']
-      ])},
+      projects: {body:(!preview && publishedSummary(unit, 'projects')) || tiles('projects')},
       benefits: {body:preview ? metrics(benefitMetrics(m)) : publishedSummary(unit, 'benefits') || metricsIfPresent(historicalMetrics(m.stats, [
         ['商業運用回饋金入帳', /商業運用回饋金入帳\s*([\d,]+)\s*筆/, '筆']
       ]))},
-      laws: {body:tiles([
-        ['人體生物資料庫', '查閱設置、管理與利益回饋規定。'], ['人體研究與個資保護', '查閱相關法規與作業指引。']
-      ])},
+      laws: {body:tiles('laws')},
       news: {body:newsList(announcements)},
-      contact: {title:'聯絡資訊', body:contactInfo(m.contact)}
+      contact: {body:contactInfo(m.contact)}
     };
   }
 
   function home(unit, m, news) {
-    const content = homeCards(unit, m, news);
+    const cardSettings = Object.fromEntries(groups.flatMap(group => group.pages.map(([id, title, intro]) =>
+      [id, {title,intro,...group.homeCards?.[id],...unit.biobank_home_copy?.[id]}])));
+    const content = homeCards(unit, m, news, cardSettings);
     return `<section class="bb-hero"><div class="container bb-hero-inner"><div class="bb-hero-copy">
       <span class="bb-preview">${preview ? '院外網站改版預覽' : '亞東紀念醫院・醫學研究部'}</span>
       <h1>${e(unit.name)}</h1><p class="bb-hero-english" lang="en">Far Eastern Memorial Hospital Biobank</p>
@@ -158,13 +146,13 @@
     </div></div></section>
     <div class="container bb-home">${groups.map(group => `<section class="bb-home-section" id="section-${group.id}">
       <div class="bb-section-heading"><span class="bb-icon">${icon(group.icon)}</span><h2>${e(group.title)}</h2></div>
-      <div class="bb-entry-grid">${group.pages.filter(([id]) => id !== 'rights').map(([id, title, description, english]) => {
+      <div class="bb-entry-grid">${group.pages.filter(([id]) => id !== 'rights').map(([id, , , english]) => {
         const card = content[id] || {};
-        const heading = card.title || title;
+        const heading = cardSettings[id].title;
         return `<article class="bb-entry">
           <span class="bb-entry-kicker" lang="en">${e(english)}</span>
           <h3>${e(heading)}</h3>
-          ${publishedText(card.intro || description)}
+          ${publishedText(card.intro ?? cardSettings[id].intro)}
           ${card.body || ''}
           <div class="bb-entry-footer"><a class="bb-link" href="${route(id)}" aria-label="更多資訊：${e(heading)}">更多資訊 <span aria-hidden="true">→</span></a></div>
         </article>`;

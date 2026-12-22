@@ -80,3 +80,16 @@
 #library-upload [hidden]{display:none}
 .audit-field dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto}
 @media(max-width:600px){.audit-field dl{grid-template-columns:minmax(0,1fr)}}
+.biobank-editor-jump { display:flex; flex-wrap:wrap; gap:.45rem; margin:.75rem 0; }
+.biobank-editor-jump button { margin:0; min-height:44px; }
+.biobank-editor-group { margin:.65rem 0; padding:.65rem .8rem; border:1px solid #d8e8df; border-radius:.65rem; }
+.biobank-editor-group > summary, .biobank-editor-common > summary { cursor:pointer; font-weight:750; padding:.35rem 0; }
+.biobank-editor-group details { margin:.65rem 0; }
+.biobank-editor-group details > summary { cursor:pointer; font-weight:650; }
+.biobank-editor-group h4 { margin:1rem 0 .35rem; }
+.biobank-editor-common { margin-bottom:.85rem; }
+.biobank-editor-stat { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.5rem; }
+.biobank-editor-save { position:sticky; z-index:2; bottom:0; padding:.6rem 0; background:#fff; }
+@media (max-width: 640px) {
+  .biobank-editor-stat { grid-template-columns:1fr; gap:0; }
+}

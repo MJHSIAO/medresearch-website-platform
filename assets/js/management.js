@@ -292,10 +292,13 @@
     let biobankPreviewValues,applyBiobank;
     if(kind==='units'&&v.id==='biobank'){
       const host=document.createElement('div');
-      form.querySelector('details').before(host);
+      const advanced=form.querySelector('details');
+      const save=form.querySelector('button[type="submit"]');
+      save.disabled=true;
+      advanced.before(host);
       try{
         const [navigation]=await Promise.all([
-          fetch(new URL('data/biobank-navigation.json',base)).then(r=>r.json()),
+          fetch(new URL('data/biobank-navigation.json',base)).then(response=>response.json()),
           window.MedBiobankEditor||new Promise((resolve,reject)=>{
             const script=document.createElement('script');
             script.src=new URL('assets/js/biobank-editor.js',base);
@@ -304,7 +307,19 @@
         ]);
         if(!views.isCurrent(serial))return;
         applyBiobank=window.MedBiobankEditor.mount(host,v,navigation);
-      }catch(error){host.textContent='無法載入人體生物資料庫子頁編輯器，請重新整理。';}
+        const common=document.createElement('details');
+        common.className='biobank-editor-common';
+        common.innerHTML='<summary>共用單位設定</summary>';
+        while(form.firstElementChild!==host)common.append(form.firstElementChild);
+        host.before(common);
+        const actions=document.createElement('div');
+        actions.className='biobank-editor-save';
+        save.before(actions);
+        actions.append(save);
+        save.textContent='儲存生庫網站內容';
+        if(session.profile.role==='unit_admin')advanced.hidden=true;
+      }catch(error){host.textContent='無法載入人體生物資料庫網站編輯器，請重新整理。';}
+      finally{save.disabled=false;}
     }
     if(kind==='units'&&v.id==='biobank'&&session.biobank_ui_preview){
       const host=document.createElement('div');
