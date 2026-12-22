@@ -19,9 +19,25 @@
     shield:'m12 3 8 3v5c0 5-4 8-8 10-4-2-8-5-8-10V6l8-3Zm-3 9 2 2 4-4',
     chart:'M3 3v18h18M8 16v-4m5 4V7m5 9V5',
     news:'M4 4h16v16H4zM8 8h8M8 12h8m-8 4h5',
-    mail:'M3 5h18v14H3zM3 6l9 7 9-7'
+    mail:'M3 5h18v14H3zM3 6l9 7 9-7',
+    people:'M10 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM4 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2M17 5a3 3 0 0 1 0 6m1 2a5 5 0 0 1 3 5v2',
+    network:'M10 3h4v4h-4zM3 16h5v5H3zm13 0h5v5h-5zM12 7v5m-6 4v-4h12v4',
+    sample:'M5 3h6M6 3v15a2 2 0 0 0 4 0V3m3 0h6m-5 0v15a2 2 0 0 0 4 0V3M6 11h4m4 0h4',
+    data:'M19 6c0 1.7-3.1 3-7 3s-7-1.3-7-3 3.1-3 7-3 7 1.3 7 3ZM5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3',
+    download:'M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4',
+    coins:'M16 7c0 2-3 3-6 3S4 9 4 7s3-3 6-3 6 1 6 3ZM4 7v10c0 2 3 3 6 3 1 0 2 0 3-.4M4 12c0 2 3 3 6 3m6-8v3m1 2h4m-3.5 3h2a1.5 1.5 0 0 1 0 3h-2m1-7v8',
+    heart:'M12 20 4.5 12.5a4.5 4.5 0 0 1 6.4-6.4L12 7.2l1.1-1.1a4.5 4.5 0 0 1 6.4 6.4L12 20Z',
+    phone:'M6 3h4l2 5-3 2a14 14 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2C10 20 4 14 4 5a2 2 0 0 1 2-2Z',
+    pin:'M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Zm-5 0a3 3 0 1 0-6 0 3 3 0 0 0 6 0Z'
   };
   const icon = name => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + icons[name] + '"/></svg>';
+  const homeIcons = {
+    about:['book'], organization:['network','people','shield'], resources:['people','sample','data'],
+    recruitment:['layers','clipboard','people'], application:['clipboard','network'], forms:['news','download'],
+    fees:['clipboard','sample','data'], consent:['people','shield'], faq:['news'], utilization:['sample','data'],
+    projects:['clipboard','book'], benefits:['coins','heart'], laws:['book','shield'], news:['news'], contact:['mail']
+  };
+  const homeIcon = name => `<span class="bb-home-icon">${icon(name)}</span>`;
   const itemLink = (href, title) => `<a class="bb-link" href="${e(href)}">${e(title)} <span aria-hidden="true">→</span></a>`;
   const readMore = (page, title = pages.get(page).title, hash = '') => itemLink(route(page) + hash, title);
   const section = (title, html, id = '') => `<section class="bb-detail-section"${id ? ` id="${e(id)}"` : ''}><h2>${e(title)}</h2>${html}</section>`;
@@ -30,8 +46,8 @@
   const steps = items => `<ol class="bb-steps">${items.map(item => Array.isArray(item)
     ? `<li><strong>${e(item[0])}</strong><span>${e(item[1])}</span></li>` : `<li>${e(item)}</li>`).join('')}</ol>`;
   const cards = entries => `<div class="bb-cards">${entries.map(([title, text]) => `<article class="bb-card"><h3>${e(title)}</h3><p>${e(text)}</p></article>`).join('')}</div>`;
-  const metric = (label, value, unit = '') => `<div class="bb-metric"><span>${e(label)}</span><div><strong>${fmt(value)}</strong> <span>${e(unit)}</span></div></div>`;
-  const metrics = items => `<div class="bb-metrics">${items.map(item => metric(...item)).join('')}</div>`;
+  const metric = ([label, value, unit = ''], symbol) => `<div class="bb-metric">${symbol ? homeIcon(symbol) : ''}<span>${e(label)}</span><div><strong>${fmt(value)}</strong> <span>${e(unit)}</span></div></div>`;
+  const metrics = (items, symbols) => `<div class="bb-metrics">${items.map((item, index) => metric(item, symbols?.[index])).join('')}</div>`;
   const table = (title, heads, rows) => `<div class="bb-table-scroll" tabindex="0" role="region" aria-label="${e(title)}"><table><caption>${e(title)}</caption><thead><tr>${heads.map(h => `<th scope="col">${e(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(([first, ...cells]) => `<tr><th scope="row">${fmt(first)}</th>${cells.map(c => `<td>${fmt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const bars = (rows, unit, max = Math.max(...rows.map(([, count]) => count), 1)) => `<ul class="bb-bars">${rows.map(([label, count]) => `<li><div><span>${e(label)}</span><strong>${fmt(count)} ${e(unit)}</strong></div><meter min="0" max="${max}" value="${count}" aria-label="${e(label)}">${fmt(count)} ${e(unit)}</meter></li>`).join('')}</ul>`;
   const faq = entries => `<div class="bb-faq">${entries.map(([question, answer]) => `<details><summary>${e(question)}</summary><p>${e(answer)}</p></details>`).join('')}</div>`;
@@ -85,16 +101,16 @@
   const benefitMetrics = m => [['累計收取商業運用回饋金', m.benefits.reduce((total, record) => total + record.received, 0), '元'],
     ['累計已捐贈金額', m.benefits.reduce((total, record) => total + record.donated, 0), '元']];
 
-  function contactInfo(contact, full = false) {
+  function contactInfo(contact, full = false, showIcons = false) {
     const [line, inlineExtension] = contact.phone.split(/\s*(?:ext\.?|分機|#)\s*/i);
     const phone = line.replace(/\D/g, '');
     const extension = (inlineExtension || contact.extension).match(/\d+/)?.[0] || '';
     const telephone = phone ? `<a href="tel:${phone}${extension ? ';ext=' + extension : ''}">${e(contact.phone)}</a>${!inlineExtension && extension ? ' 分機 ' + e(extension) : ''}` : e(contact.phone);
     const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)
       ? `<a href="mailto:${e(contact.email)}">${e(contact.email)}</a>` : e(contact.email);
-    return `<dl class="bb-contact"><div><dt>聯絡電話</dt><dd>${telephone}</dd></div>
-      <div><dt>電子郵件</dt><dd>${email}</dd></div>
-      <div><dt>${full ? '聯絡地址' : '聯絡位置'}</dt><dd>${e(full ? contact.address : contact.location)}</dd></div></dl>`;
+    return `<dl class="bb-contact"><div><dt>${showIcons ? homeIcon('phone') : ''}聯絡電話</dt><dd>${telephone}</dd></div>
+      <div><dt>${showIcons ? homeIcon('mail') : ''}電子郵件</dt><dd>${email}</dd></div>
+      <div><dt>${showIcons ? homeIcon('pin') : ''}${full ? '聯絡地址' : '聯絡位置'}</dt><dd>${e(full ? contact.address : contact.location)}</dd></div></dl>`;
   }
 
   function newsList(items) {
@@ -105,31 +121,31 @@
 
   function homeCards(unit, m, news, cardSettings) {
     const announcements = news.filter(n => n.status === 'published').slice(0, 3);
-    const tiles = id => `<div class="bb-home-tiles">${(cardSettings[id]?.tiles || []).map(([title, description]) =>
-      `<div><strong>${e(title)}</strong><p>${e(description)}</p></div>`).join('')}</div>`;
+    const tiles = id => `<div class="bb-home-tiles">${(cardSettings[id]?.tiles || []).map(([title, description], index) =>
+      `<div>${homeIcon(homeIcons[id][index])}<strong>${e(title)}</strong><p>${e(description)}</p></div>`).join('')}</div>`;
     const recruitment = preview ? m.recruitment.map(row => [row.label,row.total,'人次']) : recruitmentMetrics(m.stats);
     const utilization = preview ? useMetrics(m).slice(1) : utilizationMetrics(m.stats);
     const faqs = preview ? m.faq : publishedFaq(unit);
     return {
-      about: {intro:m.intro, body:`<div class="bb-home-purpose"><strong>成立宗旨</strong>${publishedText(m.purpose)}</div>`},
+      about: {intro:m.intro, body:`<div class="bb-home-purpose">${homeIcon('shield')}<strong>成立宗旨</strong>${publishedText(m.purpose)}</div>`},
       organization: {body:tiles('organization')},
-      resources: {body:preview ? metrics(resourceMetrics(m)) + date(m.statisticsDate) : publishedSummary(unit, 'resources') || publicResourceSummary(m.stats)},
-      recruitment: {body:(!preview && publishedSummary(unit, 'recruitment')) ||
-        metricsIfPresent(recruitment) + statisticsDate(preview ? m.statisticsDate : historicalDate(m.stats))},
+      resources: {body:preview ? metrics(resourceMetrics(m), homeIcons.resources) + date(m.statisticsDate) : publishedSummary(unit, 'resources', homeIcons.resources) || publicResourceSummary(m.stats, homeIcons.resources)},
+      recruitment: {body:(!preview && publishedSummary(unit, 'recruitment', homeIcons.recruitment)) ||
+        metricsIfPresent(recruitment, homeIcons.recruitment) + statisticsDate(preview ? m.statisticsDate : historicalDate(m.stats))},
       application: {body:tiles('application')},
       forms: {body:tiles('forms')},
       fees: {body:tiles('fees')},
       consent: {body:tiles('consent')},
       faq: {body:faqs.length ? faq(faqs.slice(0, 4)) : ''},
-      utilization: {body:(!preview && publishedSummary(unit, 'utilization')) ||
-        (utilization.length ? metrics(utilization) + (preview ? date(m.statisticsDate) : '') : '')},
-      projects: {body:(!preview && publishedSummary(unit, 'projects')) || tiles('projects')},
-      benefits: {body:preview ? metrics(benefitMetrics(m)) : publishedSummary(unit, 'benefits') || metricsIfPresent(historicalMetrics(m.stats, [
+      utilization: {body:(!preview && publishedSummary(unit, 'utilization', homeIcons.utilization)) ||
+        (utilization.length ? metrics(utilization, homeIcons.utilization) + (preview ? date(m.statisticsDate) : '') : '')},
+      projects: {body:(!preview && publishedSummary(unit, 'projects', homeIcons.projects)) || tiles('projects')},
+      benefits: {body:preview ? metrics(benefitMetrics(m), homeIcons.benefits) : publishedSummary(unit, 'benefits', homeIcons.benefits) || metricsIfPresent(historicalMetrics(m.stats, [
         ['商業運用回饋金入帳', /商業運用回饋金入帳\s*([\d,]+)\s*筆/, '筆']
-      ]))},
+      ]), homeIcons.benefits)},
       laws: {body:tiles('laws')},
       news: {body:newsList(announcements)},
-      contact: {body:contactInfo(m.contact)}
+      contact: {body:contactInfo(m.contact, false, true)}
     };
   }
 
@@ -150,8 +166,10 @@
         const card = content[id] || {};
         const heading = cardSettings[id].title;
         return `<article class="bb-entry">
-          <span class="bb-entry-kicker" lang="en">${e(english)}</span>
-          <h3>${e(heading)}</h3>
+          <header class="bb-entry-heading">
+            ${homeIcon(homeIcons[id]?.[0] ?? group.icon)}
+            <div><span class="bb-entry-kicker" lang="en">${e(english)}</span><h3>${e(heading)}</h3></div>
+          </header>
           ${publishedText(card.intro ?? cardSettings[id].intro)}
           ${card.body || ''}
           <div class="bb-entry-footer"><a class="bb-link" href="${route(id)}" aria-label="更多資訊：${e(heading)}">更多資訊 <span aria-hidden="true">→</span></a></div>
@@ -185,22 +203,22 @@
     });
   }
 
-  function publicResourceSummary(stats) {
+  function publicResourceSummary(stats, symbols) {
     const data = historicalMetrics(stats, [
       ['登錄案例人次', /登錄案例人次\s*([\d,]+)\s*例/, '例'],
       ['生物檢體', /生物檢體\s*([\d,]+)\s*管/, '管'],
       ['生物資料', /生物資料\s*([\d,]+)\s*筆/, '筆']
     ]);
-    return data.length ? metrics(data) + statisticsDate(historicalDate(stats)) : '';
+    return data.length ? metrics(data, symbols) + statisticsDate(historicalDate(stats)) : '';
   }
   const historicalDate = stats => stats?.intro?.match(/統計自成立至\s*(\d{4}-\d{2}-\d{2})/)?.[1];
   const statisticsDate = stamp => stamp ? date(stamp) : '';
-  const metricsIfPresent = entries => entries.length ? metrics(entries) : '';
-  function publishedSummary(unit, group) {
+  const metricsIfPresent = (entries, symbols) => entries.length ? metrics(entries, symbols) : '';
+  function publishedSummary(unit, group, symbols) {
     const summary = unit.biobank_home_statistics;
     if (!summary?.[group]?.length) return '';
     const dated = ['resources', 'recruitment', 'utilization'].includes(group);
-    return metrics(summary[group]) + (dated ? statisticsDate(summary.as_of) : '');
+    return metrics(summary[group], symbols) + (dated ? statisticsDate(summary.as_of) : '');
   }
   const publishedFaq = unit => unit.biobank_faq ?? groups.find(group => group.id === 'participants').defaultFaq;
   const recruitmentMetrics = stats => historicalMetrics(stats, [
