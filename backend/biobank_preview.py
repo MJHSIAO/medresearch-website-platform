@@ -59,4 +59,16 @@ def preview_content(source, unit):
     for field in ('registrations', 'specimens'):
         if field in overrides:
             model['resources'][field] = overrides[field]
+    model['resourceDetails'] = {
+        'resources': {
+            'published': False, 'intro': '本庫依參與者同意內容蒐集及保存生物檢體與生物資料，提供研究人員申請運用。',
+            'groups': [{key: group[key] for key in ('label', 'items')} for group in model['resources']['groups']],
+            'data': model['resources']['data'],
+        },
+        'recruitment': {
+            'published': False, 'intro': '本庫透過科部及研究計畫進行收案，以下呈現歷年各類收案來源之累計登錄人次。',
+            'groups': [group['items'] for group in model['recruitment']],
+        },
+        **unit.get('biobank_resource_details', {}),
+    }
     return model

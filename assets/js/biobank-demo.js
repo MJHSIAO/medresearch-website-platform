@@ -132,8 +132,8 @@
     return {
       about: {intro:m.intro, body:`<div class="bb-home-purpose">${homeIcon('shield')}<strong>成立宗旨</strong>${publishedText(m.purpose)}</div>`},
       organization: {body:tiles('organization')},
-      resources: {body:preview ? metrics(resourceMetrics(m), homeIcons.resources) + date(m.statisticsDate) : publishedSummary(unit, 'resources', homeIcons.resources) || publicResourceSummary(m.stats, homeIcons.resources)},
-      recruitment: {body:(!preview && publishedSummary(unit, 'recruitment', homeIcons.recruitment)) ||
+      resources: {body:publishedSummary(unit, 'resources', homeIcons.resources) || (preview ? metrics(resourceMetrics(m), homeIcons.resources) + date(m.statisticsDate) : publicResourceSummary(m.stats, homeIcons.resources))},
+      recruitment: {body:publishedSummary(unit, 'recruitment', homeIcons.recruitment) ||
         metricsIfPresent(recruitment, homeIcons.recruitment) + statisticsDate(preview ? m.statisticsDate : historicalDate(m.stats))},
       application: {body:tiles('application')},
       forms: {body:tiles('forms')},
@@ -244,14 +244,6 @@
     const catalogue = '<section class="bb-detail-section" id="unit-documents"><div id="bb-documents"></div></section>';
     const inquiries = readMore('contact', '聯絡人體生物資料庫');
     const general = {
-      resources: () => (publishedSummary(unit,'resources') || publicResourceSummary(stats)) + section('生物檢體與生物資料歷史資料', publishedList(unit.research_fields) +
-        publishedText(stats?.intro) + figureList(stats?.figures?.slice(0, 1)), 'resources')
-        + section('資源查詢與運用', readMore('application') + inquiries),
-      recruitment: () => {
-        const data = recruitmentMetrics(stats);
-        return publishedSummary(unit,'recruitment') + section('歷年收案統計', publishedText(stats?.intro) + (data.length ? metrics(data) + bars(data, '例') : '')
-          + publishedList(stats?.items?.slice(0, 2)) + figureList(stats?.figures?.slice(0, 1)));
-      },
       application: () => {
         const intake = flow?.intake && publicBlock(flow.intake) ? flow.intake : null;
         return section('研究運用及出庫流程', publishedText(flow?.intro) + steps(flow?.items || []) +
@@ -363,20 +355,37 @@
         + linksList(record?.links?.filter(link => link !== roster)));
   }
 
-  function resources(m) {
-    return metrics(resourceMetrics(m)) + date(m.statisticsDate)
-      + readMore('resources','查看檢體資源','#specimens') + readMore('resources','查看資料資源','#data')
-      + section('生物檢體資源', `<div class="bb-two">${m.resources.groups.map(group => table(group.label + '（' + fmt(group.total) + ' 件）', ['檢體類型','件數'], group.items)).join('')}</div>`, 'specimens')
-      + section('生物資料資源', metrics(m.resources.data.map(row => [...row,'筆']))
-        + note(`簡報數字供版面展示。文字總數為 ${fmt(m.resources.reportedData)} 筆，三項合計 ${fmt(sum(m.resources.data))} 筆，部分示意圖顯示 ${fmt(m.resources.illustratedData)} 筆。CDM 示意圖顯示 ${fmt(m.resources.illustratedCdm)} 筆，待院方核對。`), 'data')
-      + section('資源查詢及研究運用','<p>所列數量供參考，實際可提供資源依本庫評估。研究需求可洽本庫查詢。</p>' + readMore('application') + readMore('contact', '聯絡我們'));
+  const resourceActions = () => aboutSection('資源查詢及研究運用', 'Research enquiries',
+    note('本頁所列資源數量僅供參考，實際可供研究運用的資源種類與數量，以本庫評估結果為準。')
+    + `<div class="bb-resource-actions"><a class="bb-primary" href="${route('application')}">研究運用申請流程 →</a>
+      <a class="bb-secondary" href="${route('contact')}">聯絡我們 →</a></div>`);
+
+  function resources(unit, detail, history) {
+    const totals = unit.biobank_home_statistics?.resources || [];
+    const totalLine = (label, metric) => metric ? `<p class="bb-resource-total"><strong>${label}</strong><span>${fmt(metric[1])} ${e(metric[2])}</span></p>` : '';
+    const specimens = detail?.groups.map(({label,items},index) => `<article class="bb-specimen-list"><header><h3>${homeIcon(['sample','microscope','sample','layers'][index % 4])}${e(label)}</h3>
+      <strong>${fmt(sum(items))} 件</strong></header><dl>${items.map(([name,count]) => `<div><dt>${e(name)}</dt><dd>${fmt(count)} 件</dd></div>`).join('')}</dl></article>`).join('');
+    const data = detail?.data.map(([label,count],index) => `<article class="bb-card bb-data-card">${homeIcon(['data','layers','microscope'][index % 3])}
+      <h3>${e(label)}</h3><p>資料數量</p><strong>${fmt(count)} 筆</strong></article>`).join('');
+    return `<section id="resources" class="bb-about-section bb-resource-summary" aria-label="資源統計摘要">${publishedSummary(unit,'resources',homeIcons.resources) || publicResourceSummary(history,homeIcons.resources)}</section>`
+      + (detail ? aboutSection('生物檢體資源','Biospecimens',(specimens || '<p>目前沒有檢體明細。</p>') + totalLine('生物檢體總數',totals[1]),'specimens')
+        + aboutSection('生物資料資源','Biological data',(data ? `<div class="bb-resource-data">${data}</div>` : '<p>目前沒有資料明細。</p>') + totalLine('生物資料總數',totals[2]),'data')
+        : aboutSection('生物檢體與生物資料歷史資料','Historical records',publishedList(unit.research_fields) + publishedText(history?.intro) + figureList(history?.figures?.slice(0,1)),'specimens'))
+      + resourceActions();
   }
 
-  function recruitment(m) {
-    return metrics(m.recruitment.map(row => [row.label,row.total,'人次'])) + date(m.statisticsDate)
-      + m.recruitment.map((entry, index) => section(entry.label, bars(entry.items,'人次') +
-        (index === 0 && sum(entry.items) !== entry.total ? note(`開刀房各科部明細合計 ${fmt(sum(entry.items))} 人次，與附件摘要 ${fmt(entry.total)} 人次不同，待院方確認統計口徑。`) : ''))).join('')
-      + note('各類收案統計口徑不同，須分開解讀。個人型計畫以序號呈現。');
+  function recruitment(unit, detail, history) {
+    const totals = unit.biobank_home_statistics?.recruitment || recruitmentMetrics(history);
+    const stamp = unit.biobank_home_statistics?.as_of || historicalDate(history);
+    if (!detail) return aboutSection('歷年收案統計','Recruitment statistics',metrics(totals,homeIcons.recruitment) + statisticsDate(stamp)
+      + publishedText(history?.intro) + publishedList(history?.items?.slice(0,2)) + figureList(history?.figures?.slice(0,1)));
+    const chart = (rows,label) => `<div class="bb-recruit-chart"><p class="bb-resource-total"><span>${label}</span><span>累計登錄人次</span></p>
+      ${rows.length ? bars(rows,'人次') : '<p>目前沒有明細。</p>'}</div>`;
+    const [departments, individual, hospital] = detail.groups;
+    return aboutSection('歷年科部收案統計','Department statistics',metrics(totals.slice(0,1),homeIcons.recruitment) + chart(departments,'科部'))
+      + aboutSection('歷年研究計畫收案統計','Research project statistics',metrics(totals.slice(1),homeIcons.recruitment.slice(1))
+        + `<div class="bb-card"><h3>個人型研究計畫</h3>${chart(individual,'計畫')}</div>
+          <div class="bb-card"><h3>全院型研究計畫</h3>${chart(hospital,'研究計畫')}</div>${statisticsDate(stamp)}`);
   }
 
   function application(m, old) {
@@ -537,8 +546,6 @@
     const { group, title, description, english } = pages.get(page);
     const old = suffix => unit.special_sections?.find(item => item.id === 'biobank-' + suffix && publicBlock(item));
     const render = {
-      resources: () => resources(m),
-      recruitment: () => recruitment(m),
       application: () => application(m,old),
       fees: () => fees(m),
       forms: () => forms(m,documents),
@@ -557,6 +564,15 @@
     if (page === 'resources') related.push('application','contact');
     if (page === 'application' || page === 'forms' || page === 'consent') related.push('contact');
     const breadcrumb = `<nav class="bb-breadcrumb" aria-label="麵包屑"><ol><li><a href="${route()}">本庫首頁</a></li><li><a href="${route()}#section-${group.id}">${e(group.title)}</a></li><li aria-current="page">${e(title)}</li></ol></nav>`;
+    if (group.id === 'resources') {
+      const details = (preview ? m.resourceDetails : unit.biobank_resource_details)?.[page];
+      const history = old('statistics');
+      return `<div class="container bb-about-wrap"><article class="bb-about-sheet bb-resource-sheet"><header class="bb-about-header">${breadcrumb}
+        <p class="bb-entry-kicker" lang="en">${page === 'resources' ? 'Biobank resources' : 'Recruitment overview'}</p><h1>${e(title)}</h1>
+        ${publishedText(details?.intro || description)}${preview && !details?.published ? '<p class="bb-about-preview">明細為本機示範</p>' : ''}</header>
+        ${page === 'resources' ? resources(unit,details,history) : recruitment(unit,details,history)}</article>
+        ${related.slice(0,1).map(id => readMore(id)).join('')}${itemLink(route(),'返回本庫首頁')}</div>`;
+    }
     if (group.id === 'about') {
       const sample = preview ? m : null;
       const content = page === 'about' ? about(unit,sample) : organization(unit,people,old('organization'),sample);

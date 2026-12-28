@@ -149,6 +149,37 @@ def supervised_text(value):
     return result
 
 
+def validate_biobank_resource_details(value):
+    def valid_text(text, limit):
+        return isinstance(text, str) and 0 < len(text.strip()) <= limit
+
+    def valid_rows(rows):
+        return isinstance(rows, list) and len(rows) <= 60 and all(
+            isinstance(row, list) and len(row) == 2 and valid_text(row[0], 120)
+            and type(row[1]) is int and 0 <= row[1] <= 999_999_999 for row in rows
+        )
+
+    if isinstance(value, dict) and not value.keys() - {'resources', 'recruitment'}:
+        for page, detail in value.items():
+            fields = {'published', 'intro', 'groups'} | ({'data'} if page == 'resources' else set())
+            if not isinstance(detail, dict) or detail.keys() != fields or type(detail['published']) is not bool:
+                break
+            if not valid_text(detail['intro'], 1000) or not isinstance(detail['groups'], list):
+                break
+            groups = detail['groups']
+            if page == 'resources':
+                if len(groups) > 12 or not valid_rows(detail['data']) or not all(
+                    isinstance(group, dict) and group.keys() == {'label', 'items'}
+                    and valid_text(group['label'], 120) and valid_rows(group['items']) for group in groups
+                ):
+                    break
+            elif len(groups) != 3 or not all(valid_rows(rows) for rows in groups):
+                break
+        else:
+            return
+    raise HTTPException(422, '本庫資源明細格式不正確。請確認名稱、說明及非負整數數量。')
+
+
 def validate_unit_sections(sections):
     """Optional unit modules have different shapes; validate each by its fields."""
     def fail():
@@ -398,7 +429,7 @@ def install(app, runtime, store):
                         continue
                     if before is old and kind == 'pages' and key == 'groups':
                         continue
-                    if before is old and kind == 'units' and key in {'special_sections', 'biobank_preview', 'biobank_home_statistics', 'biobank_home_copy'}:
+                    if before is old and kind == 'units' and key in {'special_sections', 'biobank_preview', 'biobank_home_statistics', 'biobank_home_copy', 'biobank_resource_details'}:
                         continue
                     shape(child, after[key])
             elif isinstance(before, list):
@@ -470,6 +501,10 @@ def install(app, runtime, store):
                     not isinstance(row[2], str) or not row[2].strip()
                     for row in stats[group]) for group in groups):
                 raise HTTPException(422, '首頁統計須填寫名稱、非負整數及單位')
+        if kind == 'units' and 'biobank_resource_details' in value:
+            if identifier != 'biobank':
+                raise HTTPException(422, '本庫資源明細只適用於人體生物資料庫')
+            validate_biobank_resource_details(value['biobank_resource_details'])
         if kind == 'units' and 'biobank_preview' in value:
             if identifier != 'biobank' or not getattr(runtime, 'BIOBANK_UI_PREVIEW', False):
                 if value['biobank_preview'] != (old or {}).get('biobank_preview'):
@@ -686,7 +721,11 @@ def install(app, runtime, store):
                         item['status'] = 'expired'
         def clean(item):
             if isinstance(item, dict):
-                return {k: clean(v) for k, v in item.items() if k not in {'created_by', 'updated_by', 'account_identity', 'profile_import_note', 'biobank_preview'}}
+                result = {k: clean(v) for k, v in item.items() if k not in {'created_by', 'updated_by', 'account_identity', 'profile_import_note', 'biobank_preview', 'biobank_resource_details'}}
+                if kind == 'units' and item.get('id') == 'biobank' and 'biobank_resource_details' in item:
+                    result['biobank_resource_details'] = {page: clean(detail) for page, detail in item['biobank_resource_details'].items()
+                                                         if detail.get('published') is True}
+                return result
             return [clean(x) for x in item] if isinstance(item, list) else item
         return JSONResponse(clean(value), headers={'Cache-Control': 'no-store'})
 

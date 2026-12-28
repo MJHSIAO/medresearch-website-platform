@@ -1,7 +1,7 @@
 /* Edit the same sections rendered by the public biobank pages. */
 (function(){
   'use strict';
-  function mount(host,unit,navigation){
+  function mount(host,unit,navigation,resourcePreview){
     const e=window.MedManagementShell.esc;
     const updates=[];
     function text(parent,label,object,key,multiline=false,type='text'){
@@ -36,7 +36,8 @@
     const statistics=structuredClone(unit.biobank_home_statistics);
     function block(parent,title,page){
       const box=document.createElement('details');
-      box.innerHTML=`<summary>${e(title)}</summary>${page?`<p><a href="biobank.html?page=${encodeURIComponent(page)}" target="_blank" rel="noopener">查看對應子頁 ↗</a></p>`:''}`;
+      const pageFile=resourcePreview&&['resources','recruitment'].includes(page)?'biobank-demo.html':'biobank.html';
+      box.innerHTML=`<summary>${e(title)}</summary>${page?`<p><a href="${pageFile}?page=${encodeURIComponent(page)}" target="_blank" rel="noopener">查看對應子頁 ↗</a></p>`:''}`;
       parent.append(box);return box;
     }
     function heading(parent,title){
@@ -113,6 +114,56 @@
     heading(about,'單位介紹與成立宗旨子頁');
     moveField(about,'full_description','單位完整介紹');
     moveField(cardPanels.get('resources'),'list_research_fields','生物檢體與生物資料資源子頁的研究領域');
+    const detailBase={...resourcePreview,...unit.biobank_resource_details};
+    const resourceDetails={...unit.biobank_resource_details};
+    function action(parent,label,handler){
+      const button=document.createElement('button');
+      button.type='button';button.textContent=label;button.onclick=handler;parent.append(button);
+    }
+    function editRows(parent,rows,label){
+      const list=document.createElement('div');parent.append(list);
+      function append(row){
+        const line=document.createElement('div');line.className='biobank-editor-count-row';list.append(line);
+        const name=text(line,label,row,0);name.required=true;name.maxLength=120;
+        const count=text(line,'數量',row,1,false,'number');count.required=true;count.min=0;count.max=999999999;count.step=1;
+        action(line,'移除',()=>{rows.splice(rows.indexOf(row),1);line.remove();addButton.focus();});
+        return name;
+      }
+      rows.forEach(append);
+      action(parent,'新增'+label,()=>{const row=['',0];rows.push(row);append(row).focus();});
+      const addButton=parent.lastElementChild;
+    }
+    for(const page of ['resources','recruitment']){
+      const specimenPage=page==='resources';
+      const initial=detailBase[page]||{published:false,intro:'',groups:specimenPage?[]:[[],[],[]],...(specimenPage?{data:[]}:{})};
+      const model=structuredClone(initial);
+      const panel=block(cardPanels.get(page),'子頁說明與統計明細');
+      const intro=text(panel,'內頁說明',model,'intro',true);intro.maxLength=1000;
+      const publish=document.createElement('label');publish.textContent='在正式頁顯示這組明細';
+      const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=model.published;
+      publish.prepend(checkbox);panel.append(publish);
+      panel.insertAdjacentHTML('beforeend','<p>首頁與內頁的總數可在「首頁與子頁共用統計」修改。以下明細可先儲存供示範檢視。</p>');
+      if(specimenPage){
+        const specimen=block(panel,'生物檢體分類');
+        function addGroup(group){
+          const groupPanel=block(specimen,group.label||'新增檢體分類');
+          const title=text(groupPanel,'分類名稱',group,'label');title.required=true;title.maxLength=120;
+          title.oninput=()=>{groupPanel.querySelector('summary').textContent=title.value||'新增檢體分類';};
+          editRows(groupPanel,group.items,'檢體項目');
+          action(groupPanel,'移除此分類',()=>{model.groups.splice(model.groups.indexOf(group),1);groupPanel.remove();});
+          return [groupPanel,title];
+        }
+        model.groups.forEach(addGroup);
+        action(specimen,'新增檢體分類',()=>{const group={label:'',items:[]};model.groups.push(group);const [box,title]=addGroup(group);box.open=true;title.focus();});
+        editRows(block(panel,'生物資料種類'),model.data,'資料種類');
+      }else{
+        ['科部收案','個人型研究計畫','全院型研究計畫'].forEach((title,index)=>editRows(block(panel,title),model.groups[index],index===0?'科部':'研究計畫'));
+      }
+      updates.push(()=>{
+        model.published=checkbox.checked;
+        if(JSON.stringify(model)!==JSON.stringify(initial))resourceDetails[page]={...model,intro:model.intro.trim()||navigation.find(g=>g.id==='resources').pages.find(([id])=>id===page)[2]};
+      });
+    }
     const contact=cardPanels.get('contact');
     heading(contact,'首頁與聯絡我們子頁共用資料');
     for(const [key,label] of [['phone','聯絡電話與分機'],['email','電子郵件'],['address','聯絡地址']])moveField(contact,'contact_'+key,label);
@@ -181,7 +232,8 @@
       updates.forEach(update=>update());
       for(const [key,content,baseline] of [
         ['biobank_home_copy',homeCopy,unit.biobank_home_copy||{}],
-        ['biobank_home_statistics',statistics,unit.biobank_home_statistics]
+        ['biobank_home_statistics',statistics,unit.biobank_home_statistics],
+        ['biobank_resource_details',resourceDetails,unit.biobank_resource_details||{}]
       ]){
         if(JSON.stringify(content)===JSON.stringify(baseline))continue;
         if(JSON.stringify(value[key])!==JSON.stringify(unit[key]))throw Error('請分開儲存進階 JSON 與首頁欄位，以免覆蓋變更。');

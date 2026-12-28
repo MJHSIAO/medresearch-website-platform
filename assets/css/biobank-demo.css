@@ -98,6 +98,21 @@ details[open] > summary.bb-nav-label::after { transform: translateY(.1rem) rotat
 .bb-about-cards .bb-card h3 { font-size: 1.05rem; }
 .bb-about-tinted .bb-card { background: var(--bb-tint); }
 .bb-about-section:last-child { border-bottom: 0; }
+.bb-resource-sheet .bb-metric .bb-home-icon { display: flex; width: fit-content; margin-bottom: .35rem; color: var(--bb-green); }
+.bb-specimen-list { border: 1px solid var(--bb-line); border-radius: .55rem; margin-bottom: .8rem; overflow: hidden; }
+.bb-specimen-list header, .bb-specimen-list dl > div, .bb-resource-total { display: flex; align-items: baseline; justify-content: space-between; gap: .65rem; }
+.bb-specimen-list header { background: var(--bb-tint); color: var(--bb-dark); padding: .55rem .8rem; }
+.bb-specimen-list header h3 { margin: 0; font-size: 1rem; }
+.bb-specimen-list header svg { margin-inline-end: .4rem; vertical-align: text-bottom; }
+.bb-specimen-list dl { margin: 0; padding-inline: .8rem; }
+.bb-specimen-list dl > div { padding-block: .55rem; }
+.bb-specimen-list dl > div + div { border-top: 1px solid var(--bb-line); }
+.bb-specimen-list dd, .bb-specimen-list header strong, .bb-resource-total > :last-child { margin: 0; color: var(--bb-green); white-space: nowrap; }
+.bb-resource-data, .bb-resource-actions { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap: .65rem; }
+.bb-data-card strong { color: var(--bb-dark); font-size: 1.35rem; }
+.bb-data-card p, .bb-recruit-chart .bb-resource-total { border-top: 1px solid var(--bb-line); padding-top: .55rem; margin-top: .55rem; }
+.bb-resource-total { padding-block: .65rem; margin-bottom: 0; }
+.bb-recruit-chart .bb-bars { max-width: none; gap: .65rem; }
 .bb-about-related { padding-block: .9rem; }
 .bb-about-related > div { border: 1px solid var(--bb-line); border-radius: .55rem; padding: .6rem .8rem .2rem; }
 .bb-about-related span { display: block; color: #496259; font-size: .86rem; }
