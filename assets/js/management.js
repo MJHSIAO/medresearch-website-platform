@@ -271,11 +271,14 @@
       if(kind==='units'&&session.profile.role==='unit_admin'&&['name','display_order'].includes(key))continue;
       editable[key]=typeof v[key];if(kind==='theme'&&key==='width'){fields+=`<label>版面寬度<select name="width">${options(['1100','1200','1320'].map(w=>[w,w+' px']),String(v.width))}</select></label>`;continue;}fields+=field(key,kind==='people'&&key==='title'?'職稱':label,v[key],key==='accent'?'color':['summary','short_description','full_description','purpose','bio','description'].includes(key)?'textarea':key==='display_order'?'number':'text');
     }
-    for(const [key,label] of Object.entries(lists))if(Array.isArray(v[key])&&v[key].every(x=>typeof x==='string'))fields+=field('list_'+key,label,v[key].join('\n'),'textarea');
+    for(const [key,label] of Object.entries(lists))if(!(kind==='units'&&v.id==='biobank'&&key==='goals')&&Array.isArray(v[key])&&v[key].every(x=>typeof x==='string'))fields+=field('list_'+key,label,v[key].join('\n'),'textarea');
     if(kind==='units')for(const [key,label] of Object.entries({person:'聯絡窗口',phone:'電話',email:'電子郵件',address:'地址'}))fields+=field('contact_'+key,label,v.contact?.[key]||'');
     if(kind==='news')fields+=field('paragraphs','本文（空白行分段）',(v.content||[]).join('\n\n'),'textarea')+`<label>狀態<select name="status">${options([['draft','草稿'],['published','發布'],['expired','過期'],['archived','下架／封存'],['pending_review','待確認']],v.status)}</select></label>`;
     if(['news','people'].includes(kind))fields+=`<label>顯示範圍<select name="visibility">${options([['public','公開'],['internal','僅院內'],['both','院內外']],v.visibility)}</select></label>`;
     if(kind==='people')fields+=`<div id="department-person-fields"><label>本部顯示區域<select name="department_group">${options([['members','本部成員'],['leadership','組織與主管']],v.department_group||'members')}</select></label>${field('profile_href','公開介紹連結（選填）',v.profile_href||'')}<p>主管與成員引用同一筆資料；新增公開成員不會授予登入或管理權限。</p></div>`;
+    if(kind==='people')fields+=`<div id="biobank-person-fields"><label>主管及成員分組<select name="biobank_group">${options([
+      ['','依職稱分類'],['leadership','管理主管'],['administration','行政管理'],['specimen','檢體管理組'],['information','資訊管理組'],['other','其他公開成員']
+    ],v.biobank_group||'')}</select></label><p>已公開的成員會顯示在生庫的「組織架構與倫理監督」。</p></div>`;
     let accountChoices;
     if(kind==='people'&&session.profile.role!=='unit_admin'){
       const data=await api('manage/grants');if(!views.isCurrent(serial))return;
@@ -360,7 +363,8 @@
     }
     if(kind==='people'){
       const region=document.getElementById('department-person-fields');
-      const toggle=()=>{region.hidden=(v.unit_id||form.elements.unit?.value)!=='medresearch';};
+      const biobankRegion=document.getElementById('biobank-person-fields');
+      const toggle=()=>{const unit=v.unit_id||form.elements.unit?.value;region.hidden=unit!=='medresearch';biobankRegion.hidden=unit!=='biobank';};
       form.elements.unit?.addEventListener('change',toggle);toggle();
     }
     if(kind==='units'){
@@ -384,6 +388,7 @@
       if(kind==='people'&&(v.unit_id||form.elements.unit?.value)==='medresearch'){
         value.department_group=form.elements.department_group.value;value.profile_href=form.elements.profile_href.value.trim();
       }
+      if(kind==='people'&&(v.unit_id||form.elements.unit?.value)==='biobank')value.biobank_group=form.elements.biobank_group.value;
       const result=await api(`manage/content/${kind}/${encodeURIComponent(v.id)}`,'PUT',{value,revision:entry.revision,unit:form.elements.unit?.value});
       if(!views.isCurrent(serial))return;
       message('已儲存至伺服器。公開內容將於重新載入網站後更新。');await edit(kind,result);

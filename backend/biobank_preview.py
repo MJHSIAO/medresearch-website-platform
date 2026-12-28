@@ -40,6 +40,8 @@ def preview_content(source, unit):
     for field, target in (('full_description', 'intro'), ('purpose', 'purpose')):
         if unit[field] != original[field]:
             model[target] = unit[field]
+    if unit['full_description'] != original['full_description']:
+        model['aboutIntroduction'] = [unit['full_description']]
     if unit['goals'] != original['goals']:
         model['goals'] = [[goal, ''] for goal in unit['goals']]
     for field in ('phone', 'email', 'address'):

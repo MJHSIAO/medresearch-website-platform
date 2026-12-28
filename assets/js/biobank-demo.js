@@ -28,7 +28,10 @@
     coins:'M16 7c0 2-3 3-6 3S4 9 4 7s3-3 6-3 6 1 6 3ZM4 7v10c0 2 3 3 6 3 1 0 2 0 3-.4M4 12c0 2 3 3 6 3m6-8v3m1 2h4m-3.5 3h2a1.5 1.5 0 0 1 0 3h-2m1-7v8',
     heart:'M12 20 4.5 12.5a4.5 4.5 0 0 1 6.4-6.4L12 7.2l1.1-1.1a4.5 4.5 0 0 1 6.4 6.4L12 20Z',
     phone:'M6 3h4l2 5-3 2a14 14 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2C10 20 4 14 4 5a2 2 0 0 1 2-2Z',
-    pin:'M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Zm-5 0a3 3 0 1 0-6 0 3 3 0 0 0 6 0Z'
+    pin:'M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Zm-5 0a3 3 0 1 0-6 0 3 3 0 0 0 6 0Z',
+    lock:'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4m-4 4v2',
+    microscope:'M9 3h4v7H9zM11 10v2m3-5a6 6 0 0 1 0 12M4 21h16M6 16h7m-4 0v5',
+    scales:'M12 3v17m-5 1h10M4 6h16M5 6l-3 8h6L5 6Zm14 0-3 8h6l-3-8Z'
   };
   const icon = name => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + icons[name] + '"/></svg>';
   const homeIcons = {
@@ -231,28 +234,16 @@
     ['生物資料累計出庫', /生物資料累計\s*([\d,]+)\s*例/, '例']
   ]);
 
-  function publicDetails(page, unit, people, old, documents) {
-    const organization = old('organization');
+  function publicDetails(page, unit, old, documents) {
     const flow = old('flow');
     const stats = old('statistics');
     const research = old('research');
     const fee = old('fees');
-    const roster = people.filter(person => person.unit_id === unit.id && D.isPublic(person));
-    const memberSummaries = (unit.members || []).filter(label => !roster.some(person => label.includes(person.name)));
     const consent = documents.find(doc => doc.id === 'biobank-consent');
     const benefits = documents.find(doc => doc.id === 'biobank-benefit-sharing');
     const catalogue = '<section class="bb-detail-section" id="unit-documents"><div id="bb-documents"></div></section>';
     const inquiries = readMore('contact', '聯絡人體生物資料庫');
     const general = {
-      about: () => section('單位介紹', publishedText(unit.full_description) +
-          (localAsset(unit.hero_image) ? `<img src="${e(unit.hero_image)}" alt="${e(unit.hero_alt || unit.name)}" loading="lazy">` : ''))
-        + section('成立宗旨', publishedText(unit.purpose))
-        + section('發展目標', steps(unit.goals || [])),
-      organization: () => section('組織架構', publishedText(organization?.intro) + publishedList(organization?.items) +
-        (organization?.figures || []).filter(f => publicBlock(f) && localAsset(f.src)).map(f =>
-          `<figure class="bb-official-org"><img src="${e(f.src)}" alt="${e(f.alt)}"><figcaption>${e(f.alt)}</figcaption></figure>`).join(''))
-        + section('主管及成員', cards([...roster.map(p => [p.name, p.title]), ...memberSummaries.map(label => [label, ''])]))
-        + section('倫理監督', linksList(organization?.links)),
       resources: () => (publishedSummary(unit,'resources') || publicResourceSummary(stats)) + section('生物檢體與生物資料歷史資料', publishedList(unit.research_fields) +
         publishedText(stats?.intro) + figureList(stats?.figures?.slice(0, 1)), 'resources')
         + section('資源查詢與運用', readMore('application') + inquiries),
@@ -295,24 +286,81 @@
     return general[page]();
   }
 
-  function about(m) {
-    return section('單位介紹', `<div class="bb-about-intro"><p>${e(m.intro)}</p><figure class="bb-image-slot">
-      ${icon('book')}<figcaption>本庫形象圖片待提供</figcaption></figure></div>`)
-      + section('成立宗旨', `<p class="bb-note">${e(m.purpose)}</p>`) + section('核心價值', cards(m.values))
-      + section('發展目標', steps(m.goals)) + section('延伸閱讀', readMore('organization') + note('特色與發展重點及正式單位形象圖片待院方提供。'));
+  const aboutSection = (title, english, body, id) => `<section class="bb-about-section"${id ? ` id="${id}"` : ''}>
+    <p class="bb-entry-kicker" lang="en">${e(english)}</p><h2>${e(title)}</h2>${body}</section>`;
+
+  const iconCards = (entries, symbols, variant = '') => `<div class="bb-about-cards ${variant}">${entries.map(([title, text], index) =>
+    `<article class="bb-card">${homeIcon(symbols[index])}<h3>${e(title)}</h3>${publishedText(text)}</article>`).join('')}</div>`;
+
+  function about(unit, sample) {
+    const hasPhoto = localAsset(unit.hero_image);
+    const photo = hasPhoto ? unit.hero_image : 'assets/images/biobank/entrance-sign.jpg';
+    const alt = hasPhoto ? (unit.hero_alt || unit.name) : '人體生物資料庫入口門牌';
+    const paragraphs = sample?.aboutIntroduction || [unit.full_description];
+    const values = pages.get('about').group.values;
+    return `<figure class="bb-about-photo"><img src="${e(photo)}" alt="${e(alt)}"${hasPhoto ? '' : ' width="969" height="475"'}></figure>`
+      + aboutSection('單位介紹', 'Introduction', paragraphs.map(publishedText).join(''))
+      + aboutSection('成立宗旨', 'Our mission', publishedText(sample?.purpose || unit.purpose), 'about-mission')
+      + aboutSection('核心價值','Our values',iconCards(values,['shield','sample','lock','microscope']));
   }
 
-  function organization(m, old) {
-    const committee = m.committee;
-    const roster = old('organization')?.links?.find(link => /委員會名單/.test(link.label));
-    return section('組織架構', `<p>本庫設於醫學研究部下，由生物醫學主管及資訊主管負責管理，依業務性質設置檢體管理組及資訊管理組。</p>
-      <figure class="bb-org"><div class="bb-org-tree"><div>亞東紀念醫院</div><div>醫學研究部</div><div class="bb-org-main">人體生物資料庫</div><div>生物醫學主管與資訊主管</div><div>檢體管理組 · 資訊管理組</div></div>
-      <div class="bb-org-oversight">人體生物資料庫倫理委員會</div><figcaption>實線表示組織隸屬，虛線表示倫理監督。</figcaption></figure>`)
-      + section('主管及成員', cards(m.team.map(([name, roles]) => [name, roles.join('、')])) + note('本輪以簡報的九位人員職務及分組展示。成員姓名及組別待院方確認後接入現有成員管理。'))
-      + section('倫理監督機制', cards(m.oversight))
-      + section('倫理委員會組成及委員名單', metrics([['本屆委員', committee.total, '位'], ['本屆任期', committee.term]])
-        + bars(committee.composition, '位', committee.total) + '<h3>委員專業領域分布</h3>' + bars(committee.fields, '位', committee.total)
-        + (roster ? '<p>' + sourceLink('現行網站倫理委員會名單 PDF', roster.href) + '</p>' : '') + note('院外版委員名單版本待院方確認。'));
+  function organizationChart(sample) {
+    return `<figure class="bb-governance-chart" aria-label="人體生物資料庫組織架構">
+      <div class="bb-chart-chain"><div>亞東紀念醫院</div><div>醫學研究部</div>
+        <div class="bb-chart-core"><strong>人體生物資料庫</strong><span class="bb-chart-ethics">人體生物資料庫倫理委員會<span class="bb-chart-ethics-note">倫理監督</span></span></div>
+        <div>生物醫學主管、資訊主管</div></div>
+      <div class="bb-chart-branches"><div><strong>檢體管理組</strong><div>檢體管理人員</div></div>
+        <div><strong>${sample ? '資訊管理組' : '資料管理組'}</strong><div>資訊管理人員</div><div>硬體管理人員</div></div></div>
+      <figcaption><span>實線｜組織隸屬及管理</span><span>虛線｜倫理監督</span></figcaption></figure>`;
+  }
+
+  function teamCards(people, unit) {
+    const definitions = [
+      ['leadership','管理主管', /主管|代表人/], ['administration','行政管理', /專責|管理師/],
+      ['specimen','檢體管理組', /檢體|研究助理/], ['information','資訊管理組', /資訊|硬體/], ['other','其他公開成員']
+    ];
+    const members = people.filter(person => person.unit_id === unit.id && D.isPublic(person));
+    const groups = new Map(definitions.map(([id]) => [id, []]));
+    const card = (role, name, job) => `<div class="bb-card bb-team-card"><span>${e(role)}</span><strong>${e(name)}</strong>${publishedText(job)}</div>`;
+    for (const person of members) {
+      const [job, role] = (person.title || '').split('｜');
+      const group = groups.has(person.biobank_group) ? person.biobank_group :
+        definitions.find(([, , pattern]) => pattern?.test(person.title))?.[0] || 'other';
+      groups.get(group).push(card(role || job, person.name, role ? job : ''));
+    }
+    return definitions.filter(([id]) => groups.get(id).length).map(([id, title]) =>
+      `<div class="bb-team-group"><h3>${e(title)}</h3><div class="bb-about-cards">${groups.get(id).join('')}</div></div>`).join('')
+      || '<p>目前沒有已公開的成員資料。</p>';
+  }
+
+  function committeeSummary(committee) {
+    const percent = count => (count / committee.total * 100).toFixed(1);
+    const titles = ['院內外組成', '性別組成', '專業背景'];
+    const pairs = titles.map((title,index) => {
+      const [[left,a],[right,b]] = committee.composition.slice(index * 2,index * 2 + 2);
+      return `<div class="bb-card bb-committee-pair"><h4>${title}</h4><div><span>${e(left)}<strong>${fmt(a)} 人</strong></span>
+        <span>${e(right)}<strong>${fmt(b)} 人</strong></span></div><span class="bb-committee-ratio" aria-hidden="true" style="--share:${percent(a)}%"></span>
+        <div><span>${percent(a)}%</span><span>${percent(b)}%</span></div></div>`;
+    }).join('');
+    return note('以下委員人數、任期與比例依附件示意，待院方確認。')
+      + metrics([['本屆委員人數', committee.total, '位'], ['本屆委員任期', committee.term]])
+      + `<h3>委員組成概況</h3><div class="bb-committee-pairs">${pairs}</div>`
+      + '<h3>委員專業領域分布</h3>' + bars(committee.fields, '人', committee.total)
+      + `<p class="bb-committee-total"><strong>合計</strong><span>${fmt(committee.total)} 人</span></p>`;
+  }
+
+  function organization(unit, people, record, sample) {
+    const roster = record?.links?.find(link => publicBlock(link) && /委員會名單/.test(link.label) && localAsset(link.href));
+    const original = publishedList(record?.items) + figureList(record?.figures);
+    return aboutSection('組織架構', 'Organizational structure', publishedText(sample?.organizationIntroduction || record?.intro) + (record || sample ? organizationChart(sample) : '')
+      + (original ? `<details class="bb-disclosure"><summary>查看既有組織說明與原圖</summary>${original}</details>` : ''))
+      + aboutSection('主管及成員','Our team', teamCards(people,unit))
+      + aboutSection('倫理監督機制','Ethical oversight',publishedText(sample?.oversightIntroduction || record?.intro)
+        + (sample ? iconCards(sample.oversight,['clipboard','news','shield','scales'],'bb-about-tinted') : ''))
+      + aboutSection('倫理委員會組成及委員名單','Ethics committee', (sample ? publishedText(sample.committeeIntroduction) + committeeSummary(sample.committee) : '')
+        + (roster ? `<div class="bb-committee-file">${homeIcon('news')}<div><strong>${e(roster.label)}</strong><p>PDF 文件</p></div>
+          <a class="bb-link" href="${e(roster.href)}" target="_blank" rel="noopener">查看名單 <span aria-hidden="true">↗</span></a></div>` : '')
+        + linksList(record?.links?.filter(link => link !== roster)));
   }
 
   function resources(m) {
@@ -489,8 +537,6 @@
     const { group, title, description, english } = pages.get(page);
     const old = suffix => unit.special_sections?.find(item => item.id === 'biobank-' + suffix && publicBlock(item));
     const render = {
-      about: () => about(m),
-      organization: () => organization(m,old),
       resources: () => resources(m),
       recruitment: () => recruitment(m),
       application: () => application(m,old),
@@ -510,11 +556,20 @@
     const related = group.pages.filter(([id]) => id !== page).map(([id]) => id);
     if (page === 'resources') related.push('application','contact');
     if (page === 'application' || page === 'forms' || page === 'consent') related.push('contact');
-    return `<div class="bb-detail-hero"><div class="container">
-      <nav class="bb-breadcrumb" aria-label="麵包屑"><ol><li><a href="${route()}">本庫首頁</a></li><li><a href="${route()}#section-${group.id}">${e(group.title)}</a></li><li aria-current="page">${e(title)}</li></ol></nav>
+    const breadcrumb = `<nav class="bb-breadcrumb" aria-label="麵包屑"><ol><li><a href="${route()}">本庫首頁</a></li><li><a href="${route()}#section-${group.id}">${e(group.title)}</a></li><li aria-current="page">${e(title)}</li></ol></nav>`;
+    if (group.id === 'about') {
+      const sample = preview ? m : null;
+      const content = page === 'about' ? about(unit,sample) : organization(unit,people,old('organization'),sample);
+      return `<div class="container bb-about-wrap"><article class="bb-about-sheet"><header class="bb-about-header">${breadcrumb}
+        <p class="bb-entry-kicker" lang="en">${page === 'about' ? 'About us' : 'Governance'}</p><h1>${e(title)}</h1>
+        <p class="bb-about-english" lang="en">${e(english)}</p>${sample ? '<p class="bb-about-preview">內頁版型示範</p>' : ''}</header>${content}
+        ${page === 'organization' ? `<nav class="bb-about-related" aria-label="延伸閱讀"><div><span>延伸閱讀</span>${readMore('about')}</div></nav>` : ''}
+      </article>${itemLink(route(),'返回本庫首頁')}</div>`;
+    }
+    return `<div class="bb-detail-hero"><div class="container">${breadcrumb}
       <div class="bb-title-line"><span class="bb-icon">${icon(group.icon)}</span><h1>${e(title)}</h1></div>
       <p class="bb-detail-english" lang="en">${e(english)}</p><p>${e(description)}</p>${preview ? '<span class="bb-preview">院外網站改版預覽</span>' : ''}</div></div>
-      <div class="container bb-detail">${preview ? render[page]() : publicDetails(page,unit,people,old,documents)}
+      <div class="container bb-detail">${preview ? render[page]() : publicDetails(page,unit,old,documents)}
       <nav class="bb-related" aria-label="相關頁面">${related.map(id => readMore(id)).join('')}${itemLink(route(),'返回本庫首頁')}</nav></div>`;
   }
 

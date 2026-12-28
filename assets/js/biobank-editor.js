@@ -112,14 +112,13 @@
     moveField(about,'purpose','成立宗旨（首頁與子頁共用）');
     heading(about,'單位介紹與成立宗旨子頁');
     moveField(about,'full_description','單位完整介紹');
-    moveField(about,'list_goals');
     moveField(cardPanels.get('resources'),'list_research_fields','生物檢體與生物資料資源子頁的研究領域');
     const contact=cardPanels.get('contact');
     heading(contact,'首頁與聯絡我們子頁共用資料');
     for(const [key,label] of [['phone','聯絡電話與分機'],['email','電子郵件'],['address','聯絡地址']])moveField(contact,'contact_'+key,label);
     cardPanels.get('news').insertAdjacentHTML('beforeend','<p>首頁與最新公告子頁共用已公開的公告。</p><p><a href="#news">前往消息與發布</a></p>');
     cardPanels.get('forms').insertAdjacentHTML('beforeend','<p><a href="#documents">前往單位文件與表單</a></p>');
-    cardPanels.get('organization').insertAdjacentHTML('beforeend','<p><a href="#people">前往單位成員</a></p>');
+    cardPanels.get('organization').insertAdjacentHTML('beforeend','<p>主管及成員的姓名、職稱、分組與順序由「單位成員」維護。</p><p><a href="#people">前往單位成員</a></p>');
     cardPanels.get('consent').insertAdjacentHTML('beforeend','<p>參與者同意書由單位文件與表單維護。現有參與者權益頁可由前台導覽進入。</p><p><a href="#documents">前往單位文件與表單</a> · <a href="biobank.html?page=rights" target="_blank" rel="noopener">查看參與者權益與保障 ↗</a></p>');
     form.addEventListener('invalid',event=>{
       for(let parent=event.target.parentElement;parent&&parent!==form;parent=parent.parentElement){

@@ -29,6 +29,12 @@ def sync_members(state, store, unit_id):
 def validate_person(value, old, actor, state, store, bootstrap):
     from .member_profiles import validate_profile
     validate_profile(value,state,store)
+    if 'biobank_group' in value:
+        group = value['biobank_group']
+        if value.get('unit_id') != 'biobank' or not isinstance(group, str) or group not in {
+            '', 'leadership', 'administration', 'specimen', 'information', 'other'
+        }:
+            raise HTTPException(422, '生庫成員分組不正確')
     if value.get('unit_id') == 'medresearch':
         group = value.get('department_group', 'members')
         if not isinstance(group, str) or group not in {'leadership', 'members'}:
