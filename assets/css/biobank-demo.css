@@ -113,6 +113,25 @@ details[open] > summary.bb-nav-label::after { transform: translateY(.1rem) rotat
 .bb-data-card p, .bb-recruit-chart .bb-resource-total { border-top: 1px solid var(--bb-line); padding-top: .55rem; margin-top: .55rem; }
 .bb-resource-total { padding-block: .65rem; margin-bottom: 0; }
 .bb-recruit-chart .bb-bars { max-width: none; gap: .65rem; }
+.bb-research-sheet .bb-about-header { border-bottom: 1px solid var(--bb-line); }
+.bb-research-eligibility { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.bb-research-flow { display: grid; gap: 1.35rem; margin: .65rem 0; padding: 0; list-style: none; }
+.bb-research-flow li { position: relative; padding: .65rem .55rem; background: var(--bb-tint); color: var(--bb-dark); border-radius: .45rem; text-align: center; }
+.bb-research-flow li + li::before { content: '↓'; position: absolute; inset: -1.35rem 0 auto; color: var(--bb-green); }
+.bb-review-track { min-width: 0; padding: .35rem; border: 1px solid var(--bb-line); border-radius: .55rem; }
+.bb-review-track header { border-radius: .4rem; padding: .55rem; background: var(--bb-green); color: white; text-align: center; }
+.bb-review-track header h3 { color: inherit; margin: 0; }
+.bb-review-outcome { margin-top: 1.2rem; }
+.bb-review-outcome li:first-child { background: var(--bb-green); color: white; font-weight: 750; }
+.bb-review-outcome li:first-child::before { content: '↓'; position: absolute; inset: -1.25rem 0 auto; color: var(--bb-green); }
+.bb-follow-card strong { display: block; color: var(--bb-green); font-size: 1.25rem; margin-bottom: .4rem; }
+.bb-research-document { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin-block: .55rem; padding: .55rem .8rem; border: 1px solid var(--bb-line); border-radius: .55rem; }
+.bb-research-document > div { flex: 1 1 12rem; min-width: 0; }
+.bb-research-document .bb-link { margin: 0; }
+.bb-review-period { margin-block: .55rem 0; }
+.bb-review-period > div { display: flex; justify-content: space-between; gap: .6rem; padding-block: .45rem; border-top: 1px solid var(--bb-line); }
+.bb-review-period dd { margin: 0; color: var(--bb-green); text-align: end; }
+.bb-research-sheet .bb-table-scroll:has(th:nth-child(5)) table { min-width: 40rem; }
 .bb-about-related { padding-block: .9rem; }
 .bb-about-related > div { border: 1px solid var(--bb-line); border-radius: .55rem; padding: .6rem .8rem .2rem; }
 .bb-about-related span { display: block; color: #496259; font-size: .86rem; }

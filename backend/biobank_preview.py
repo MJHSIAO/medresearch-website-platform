@@ -71,4 +71,24 @@ def preview_content(source, unit):
         },
         **unit.get('biobank_resource_details', {}),
     }
+    docs = model['forms']
+    fee = model['fees']
+    model['researchDetails'] = {
+        'application': {
+            **model['researchCopy']['application'], 'published': False, 'eligibility': model['eligibility'],
+            'normal': model['reviews'][0][2][:-1], 'platform': model['reviews'][1][2][:-1],
+            'approved': ['審查通過', '核發審查結果證明'], 'release': model['release'][:3], 'receipt': model['release'][-1],
+        },
+        'forms': {
+            **model['researchCopy']['forms'], 'published': False, 'newDocs': [row[2] for row in docs[:3]],
+            'amendDocs': [docs[0][2]], 'withdrawDocs': [], 'completionDocs': [], 'periods': model['reviewPeriods'],
+            'responses': model['responsePeriods'], 'amendments': model['amendments'],
+        },
+        'fees': {
+            **model['researchCopy']['fees'], 'published': False, 'review': fee['review'], 'specimens': fee['specimens'],
+            'data': fee['data'], 'notes': fee['notes'], 'payment': [['銀行匯款', '請向本庫確認繳費資訊。'], ['現金繳納', fee['cash']]],
+            'feeDocs': [],
+        },
+        **unit.get('biobank_research_details', {}),
+    }
     return model

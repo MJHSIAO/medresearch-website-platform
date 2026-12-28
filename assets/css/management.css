@@ -92,6 +92,8 @@
 .biobank-editor-save { position:sticky; z-index:2; bottom:0; padding:.6rem 0; background:#fff; }
 .biobank-editor-count-row { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto; align-items:end; gap:.5rem; }
 .biobank-editor-count-row button { align-self:center; }
+.biobank-research-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr)); align-items:end; gap:.5rem; margin:.45rem 0; padding:.5rem; min-width:0; border:1px solid #d8e8df; }
+.biobank-research-row button { align-self:center; }
 @media (max-width: 640px) {
   .biobank-editor-stat, .biobank-editor-count-row { grid-template-columns:1fr; gap:0; }
 }

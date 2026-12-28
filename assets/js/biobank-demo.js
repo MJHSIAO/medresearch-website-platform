@@ -282,7 +282,7 @@
     <p class="bb-entry-kicker" lang="en">${e(english)}</p><h2>${e(title)}</h2>${body}</section>`;
 
   const iconCards = (entries, symbols, variant = '') => `<div class="bb-about-cards ${variant}">${entries.map(([title, text], index) =>
-    `<article class="bb-card">${homeIcon(symbols[index])}<h3>${e(title)}</h3>${publishedText(text)}</article>`).join('')}</div>`;
+    `<article class="bb-card">${homeIcon(symbols[index % symbols.length])}<h3>${e(title)}</h3>${publishedText(text)}</article>`).join('')}</div>`;
 
   function about(unit, sample) {
     const hasPhoto = localAsset(unit.hero_image);
@@ -388,26 +388,54 @@
           <div class="bb-card"><h3>全院型研究計畫</h3>${chart(hospital,'研究計畫')}</div>${statisticsDate(stamp)}`);
   }
 
-  function application(m, old) {
-    const intake = old('flow')?.intake;
-    return section('申請資格', cards(m.eligibility)) + section('申請與審查',
-      `<div class="bb-two bb-tracks">${m.reviews.map(([title, type, sequence]) => `<article><h3>${e(title)} <span>${e(type)}</span></h3>${steps(sequence)}</article>`).join('')}</div>
-      <p class="bb-flow-join">審查通過後進入出庫與交付</p>`)
-      + section('出庫與交付', steps(m.release)) + section('出庫後追蹤及研究成果管理', cards(m.followUp))
-      + (intake ? section('入庫申請與收案資格管理', `<details class="bb-disclosure"><summary>查看現行入庫申請流程</summary><p>${e(intake.intro)}</p>
-      ${steps(intake.documents)}<h3>收案申請</h3>${steps(intake.steps.map(({text,note}) => note ? [text,note] : text))}
-      <h3>收案資格管理</h3>${cards(intake.management.map(({title,text}) => [title,text]))}
-      <p>${sourceLink('入庫流程原圖', intake.figure?.src)}</p></details>` + note('本段沿用現行資料，放置位置待院方確認。'), 'intake') : '');
+  function researchEligibility(model) {
+    if (!model?.eligibility.length && !model?.eligibilityNote) return '';
+    return aboutSection('申請資格','Eligibility',
+      iconCards(model.eligibility,['clipboard','people','network'],'bb-about-tinted bb-research-eligibility')
+      + (model.eligibilityNote ? note(model.eligibilityNote) : ''));
   }
 
-  function fees(m) {
+  const researchFlow = rows => rows.length ? `<ol class="bb-research-flow" role="list">${rows.map(text=>`<li>${e(text)}</li>`).join('')}</ol>` : '';
+
+  function researchApplication(model, old) {
+    const intake = old('flow')?.intake;
+    const track = (title, subtitle, rows) => `<article class="bb-review-track"><header><h3>${title}</h3><p>${subtitle}</p></header>${researchFlow(rows)}</article>`;
+    const review = `<div class="bb-two bb-review-tracks">${track('院內／外申請案','一般審查',model.normal)}
+      ${track('整合平台申請案','簡易審查',model.platform)}</div>`;
+    const delivery = researchFlow(model.release)
+      + iconCards(model.delivery,['sample','data'])
+      + (model.receipt ? researchFlow([model.receipt]) : '');
+    const follow = `<div class="bb-about-cards">${model.followUp.map(([title,period,text]) =>
+      `<article class="bb-card bb-follow-card"><h3>${e(title)}</h3><strong>${e(period)}</strong>${publishedText(text)}</article>`).join('')}</div>`;
+    return researchEligibility(model)
+      + aboutSection('申請與審查','Application & review',review + `<div class="bb-review-outcome">${researchFlow(model.approved)}</div>`)
+      + aboutSection('出庫與交付','Release & delivery',delivery)
+      + aboutSection('出庫後追蹤及研究成果管理','Research follow-up',follow)
+      + (intake ? aboutSection('入庫申請與收案資格管理','Intake application',
+        `<details class="bb-disclosure"><summary>查看現行入庫申請流程</summary>${publishedText(intake.intro)}
+        ${publishedList(intake.documents)}${steps(intake.steps.map(({text,note})=>note?[text,note]:text))}
+        ${cards(intake.management.map(({title,text})=>[title,text]))}${figureList([intake.figure])}</details>`,'intake') : '');
+  }
+
+  function researchDocuments(ids, documents, empty = '目前未提供可下載文件。') {
+    const records = ids.map(id=>documents.find(doc=>doc.id===id)).filter(Boolean);
+    return records.length ? records.map(doc=>`<div class="bb-research-document">${homeIcon('news')}
+      <div><strong>${e(doc.title)}</strong>${publishedText([doc.version,doc.document_date].filter(Boolean).join(' · '))}</div>
+      ${itemLink('api/documents/'+encodeURIComponent(doc.id)+'/download','下載文件')}</div>`).join('')
+      : publishedText(empty);
+  }
+
+  function researchFees(model, documents) {
     const columns = ['檢體蒐集者','院內申請者','院內與學術單位合作','院內與產業界合作'];
-    return section('倫理委員會審查費用', metrics(m.fees.review.map(row => [...row,'元／案']))
-      + '<p>檢體蒐集者自提研究計畫使用其所提供之生物檢體者，可酌予減免審查費用。</p>')
-      + section('使用收費基準', table('生物檢體費用（新臺幣／元）',['服務名稱','規格與單位', ...columns],m.fees.specimens)
-      + table('生物資料費用（新臺幣／元；例／case）',['服務名稱', ...columns],m.fees.data) + steps(m.fees.notes))
-      + section('繳費方式', '<p>申請人應依本庫通知之審查費金額辦理繳費。</p>' + cards([['現金繳納',m.fees.cash],['銀行匯款','正式匯款說明待提供，請洽本庫。']])
-        + note(m.fees.version + ' 版《收費標準暨繳費說明》正式 PDF 待提供。'));
+    const feeTable = (title,headers,rows)=>rows.length?table(title,headers,rows):'<p>目前未提供收費項目。</p>';
+    return aboutSection('倫理委員會審查費用','Review fees',
+      (model.review.length?metrics(model.review.map(row=>[...row,'元／案'])):'<p>目前未提供審查金額。</p>') + publishedText(model.reviewNote))
+      + aboutSection('生物檢體使用收費基準','Biospecimen fees',feeTable('收費金額（新臺幣／元）',['服務名稱','規格與單位',...columns],model.specimens))
+      + aboutSection('生物資料使用收費基準','Biological data fees',
+        feeTable('收費金額（新臺幣／元；例／case）',['服務名稱',...columns],model.data)
+        + (model.notes.length?`<aside class="bb-note"><h3>收費說明</h3>${publishedList(model.notes)}</aside>`:''))
+      + aboutSection('繳費方式','Payment methods',publishedText(model.paymentIntro) + iconCards(model.payment,['coins','clipboard'])
+        + researchDocuments(model.feeDocs,documents,'目前未提供正式收費說明檔案。'));
   }
 
   function formCard([title, id, originalId], documents, availability = 'Word 正式檔待提供') {
@@ -415,20 +443,21 @@
     return `<div class="bb-form"><strong>${e(title)}</strong><span>${e(id)} · ${e(availability)}</span>${original ? itemLink('api/documents/' + encodeURIComponent(original.id) + '/download', '下載現有 PDF') : ''}</div>`;
   }
 
-  function forms(m, documents) {
-    const files = indexes => indexes.map(index => formCard(m.forms[index], documents)).join('');
-    return section('申請資格', cards(m.eligibility))
-      + section('新申請案', '<h3>院內／外申請案</h3><p>申請人應擬具研究計畫。已取得 IRB 許可書者，請一併檢附。</p>' + files([0,1,2]) +
-        '<h3>整合平台申請案</h3><p>透過國家級人體生物資料庫整合平台申請，由中央辦公室辦理科學審查、資源媒合及轉介作業。</p><p>' +
-        sourceLink('國家級人體生物資料庫整合平台', 'https://www.biobank.org.tw/') + '</p>')
-      + section('審查方式及相關規定', table('審查作業期限',['審查方式','初審','複審'], m.reviewPeriods)
-        + '<p>各階段期限不包含文件補正、增派委員、申覆及修正所需時間。</p>'
-        + table('審查意見回覆及修正期限',['項目','期限'], m.responsePeriods))
-      + section('修正案', '<p>已核准案件如需修正研究計畫，應重新提交研究計畫書並標示修正內容。</p>'
-        + table('修正案件審查方式',['修正事項','審查方式'], m.amendments) + files([0]))
-      + section('撤案', '<p>填寫撤案申請表。已提領檢體或資料者須檢附追蹤回報暨執行成果報告表，說明使用及處置情形。</p>' + files([3,4]))
-      + section('結案及研究成果回報', cards(m.followUp) + files([4]))
-      + '<section class="bb-detail-section" id="unit-documents"><div id="bb-documents"></div></section>';
+  function researchForms(model, eligibility, documents) {
+    const files = key => researchDocuments(model[key],documents);
+    const review = model.periods.map(([name,first,second])=>`<article class="bb-card"><h3>${e(name)}</h3>
+      <dl class="bb-review-period"><div><dt>初審</dt><dd>${e(first)}</dd></div><div><dt>複審</dt><dd>${e(second)}</dd></div></dl></article>`).join('');
+    return researchEligibility(eligibility)
+      + aboutSection('新申請案','New applications','<h3>院內／外申請案</h3>' + publishedText(model.newIntro)
+        + files('newDocs') + (model.irb ? note(model.irb) : '') + '<h3>整合平台申請案</h3>' + publishedText(model.platformIntro)
+        + (official(model.platformUrl) ? `<p>${sourceLink('前往國家級人體生物資料庫整合平台',model.platformUrl)}</p>` : ''))
+      + aboutSection('審查方式及相關規定','Review guidelines',`<div class="bb-about-cards">${review}</div>` + publishedText(model.reviewNote)
+        + (model.responses.length?table('審查意見回覆及修正期限',['項目','期限'],model.responses):''))
+      + aboutSection('修正案','Amendment',publishedText(model.amendIntro)
+        + (model.amendments.length?table('修正案件審查方式',['修正事項','審查方式'],model.amendments):'') + files('amendDocs'))
+      + aboutSection('撤案','Withdrawal',publishedText(model.withdrawIntro) + files('withdrawDocs'))
+      + aboutSection('結案及研究成果回報','Project completion',publishedText(model.completion) + files('completionDocs'))
+      + '<section class="bb-about-section" id="unit-documents"><div id="bb-documents"></div></section>';
   }
 
   function consent(m, documents) {
@@ -546,9 +575,6 @@
     const { group, title, description, english } = pages.get(page);
     const old = suffix => unit.special_sections?.find(item => item.id === 'biobank-' + suffix && publicBlock(item));
     const render = {
-      application: () => application(m,old),
-      fees: () => fees(m),
-      forms: () => forms(m,documents),
       rights: () => section('四項核心權益','<p>本庫尊重參與者自主意願，依相關法規及倫理規範辦理生物檢體與生物資料的蒐集、保存、管理及研究運用。</p>' + cards(m.rights)),
       consent: () => consent(m,documents),
       faq: () => faq(m.faq),
@@ -564,6 +590,20 @@
     if (page === 'resources') related.push('application','contact');
     if (page === 'application' || page === 'forms' || page === 'consent') related.push('contact');
     const breadcrumb = `<nav class="bb-breadcrumb" aria-label="麵包屑"><ol><li><a href="${route()}">本庫首頁</a></li><li><a href="${route()}#section-${group.id}">${e(group.title)}</a></li><li aria-current="page">${e(title)}</li></ol></nav>`;
+    if (group.id === 'researchers') {
+      const details = preview ? m.researchDetails : unit.biobank_research_details;
+      const data = details?.[page];
+      const content = !data ? publicDetails(page,unit,old,documents)
+        : page==='application' ? researchApplication(data,old)
+        : page==='forms' ? researchForms(data,details.application,documents) : researchFees(data,documents);
+      return `<div class="container bb-about-wrap"><article class="bb-about-sheet bb-resource-sheet bb-research-sheet"><header class="bb-about-header">${breadcrumb}
+        <p class="bb-entry-kicker" lang="en">${e(({application:'Research application',forms:'Application guidelines & forms',fees:'Fee schedule'})[page])}</p>
+        <h1>${e(title)}</h1><p class="bb-about-english" lang="en">${e(english)}</p>
+        ${preview && !data?.published ? '<p class="bb-about-preview">示範內容，正式流程、期限與費用由管理員維護。</p>' : ''}</header>
+        <div class="${data?'bb-research-content':'bb-about-section'}">${content}</div>
+        <nav class="bb-about-related" aria-label="相關頁面">${[...new Set([...related,'contact'])].map(id=>`<div>${readMore(id)}</div>`).join('')}</nav>
+        </article>${itemLink(route(),'返回本庫首頁')}</div>`;
+    }
     if (group.id === 'resources') {
       const details = (preview ? m.resourceDetails : unit.biobank_resource_details)?.[page];
       const history = old('statistics');

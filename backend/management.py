@@ -180,6 +180,39 @@ def validate_biobank_resource_details(value):
     raise HTTPException(422, '本庫資源明細格式不正確。請確認名稱、說明及非負整數數量。')
 
 
+def validate_biobank_research_details(value, source):
+    groups = json.loads((source / 'biobank-navigation.json').read_text(encoding='utf-8-sig'))
+    schema = next(group['researchEditor'] for group in groups if group['id'] == 'researchers')
+
+    def nonempty(text, limit=2000):
+        return isinstance(text, str) and 0 < len(text.strip()) <= limit
+
+    def valid(item, kind, columns=(), number_at=None):
+        if kind == 'text':
+            return isinstance(item, str) and len(item) <= 3000
+        if kind == 'url':
+            return isinstance(item, str) and (item == '' or (len(item) <= 2048 and item.startswith('https://')))
+        if not isinstance(item, list) or len(item) > 60:
+            return False
+        if kind in {'list', 'docs'}:
+            return all(nonempty(entry, 120 if kind == 'docs' else 2000) for entry in item)
+        return all(isinstance(row, list) and len(row) == len(columns) and all(
+            type(cell) is int and 0 <= cell <= 999_999_999 if number_at is not None and i >= number_at
+            else nonempty(cell) for i, cell in enumerate(row)
+        ) for row in item)
+
+    if isinstance(value, dict) and not value.keys() - schema.keys():
+        for page, detail in value.items():
+            fields = schema[page]
+            if not isinstance(detail, dict) or detail.keys() != {'published', *(f[0] for f in fields)}:
+                break
+            if type(detail['published']) is not bool or not all(valid(detail[key], kind, *extra) for key, _, kind, *extra in fields):
+                break
+        else:
+            return
+    raise HTTPException(422, '研究人員專區欄位格式不正確，請確認文字、網址與金額。')
+
+
 def validate_unit_sections(sections):
     """Optional unit modules have different shapes; validate each by its fields."""
     def fail():
@@ -429,7 +462,7 @@ def install(app, runtime, store):
                         continue
                     if before is old and kind == 'pages' and key == 'groups':
                         continue
-                    if before is old and kind == 'units' and key in {'special_sections', 'biobank_preview', 'biobank_home_statistics', 'biobank_home_copy', 'biobank_resource_details'}:
+                    if before is old and kind == 'units' and key in {'special_sections', 'biobank_preview', 'biobank_home_statistics', 'biobank_home_copy', 'biobank_resource_details', 'biobank_research_details'}:
                         continue
                     shape(child, after[key])
             elif isinstance(before, list):
@@ -505,6 +538,10 @@ def install(app, runtime, store):
             if identifier != 'biobank':
                 raise HTTPException(422, '本庫資源明細只適用於人體生物資料庫')
             validate_biobank_resource_details(value['biobank_resource_details'])
+        if kind == 'units' and 'biobank_research_details' in value:
+            if identifier != 'biobank':
+                raise HTTPException(422, '研究人員專區明細只適用於人體生物資料庫')
+            validate_biobank_research_details(value['biobank_research_details'], store.source)
         if kind == 'units' and 'biobank_preview' in value:
             if identifier != 'biobank' or not getattr(runtime, 'BIOBANK_UI_PREVIEW', False):
                 if value['biobank_preview'] != (old or {}).get('biobank_preview'):
@@ -721,10 +758,11 @@ def install(app, runtime, store):
                         item['status'] = 'expired'
         def clean(item):
             if isinstance(item, dict):
-                result = {k: clean(v) for k, v in item.items() if k not in {'created_by', 'updated_by', 'account_identity', 'profile_import_note', 'biobank_preview', 'biobank_resource_details'}}
-                if kind == 'units' and item.get('id') == 'biobank' and 'biobank_resource_details' in item:
-                    result['biobank_resource_details'] = {page: clean(detail) for page, detail in item['biobank_resource_details'].items()
-                                                         if detail.get('published') is True}
+                detail_keys = {'biobank_resource_details', 'biobank_research_details'}
+                result = {k: clean(v) for k, v in item.items() if k not in detail_keys | {'created_by', 'updated_by', 'account_identity', 'profile_import_note', 'biobank_preview'}}
+                if kind == 'units' and item.get('id') == 'biobank':
+                    for key in detail_keys & item.keys():
+                        result[key] = {page: clean(detail) for page, detail in item[key].items() if detail.get('published') is True}
                 return result
             return [clean(x) for x in item] if isinstance(item, list) else item
         return JSONResponse(clean(value), headers={'Cache-Control': 'no-store'})

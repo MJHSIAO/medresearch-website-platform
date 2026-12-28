@@ -300,9 +300,10 @@
       save.disabled=true;
       advanced.before(host);
       try{
-        const [navigation,resourcePreview]=await Promise.all([
+        const [navigation,previewData,documentData]=await Promise.all([
           fetch(new URL('data/biobank-navigation.json',base)).then(response=>response.json()),
           session.biobank_ui_preview ? fetch(new URL('biobank-preview-data.json',base)).then(r=>r.ok?r.json():null) : null,
+          api('manage/content/documents'),
           window.MedBiobankEditor||new Promise((resolve,reject)=>{
             const script=document.createElement('script');
             script.src=new URL('assets/js/biobank-editor.js',base);
@@ -310,7 +311,8 @@
           })
         ]);
         if(!views.isCurrent(serial))return;
-        applyBiobank=window.MedBiobankEditor.mount(host,v,navigation,resourcePreview?.resourceDetails);
+        const documents=(documentData?.items||[]).map(entry=>entry.value).filter(doc=>doc.owner_unit_id==='biobank');
+        applyBiobank=window.MedBiobankEditor.mount(host,v,navigation,previewData,documents);
         const common=document.createElement('details');
         common.className='biobank-editor-common';
         common.innerHTML='<summary>共用單位設定</summary>';

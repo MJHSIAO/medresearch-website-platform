@@ -1,7 +1,7 @@
 /* Edit the same sections rendered by the public biobank pages. */
 (function(){
   'use strict';
-  function mount(host,unit,navigation,resourcePreview){
+  function mount(host,unit,navigation,previewData,documents=[]){
     const e=window.MedManagementShell.esc;
     const updates=[];
     function text(parent,label,object,key,multiline=false,type='text'){
@@ -36,7 +36,7 @@
     const statistics=structuredClone(unit.biobank_home_statistics);
     function block(parent,title,page){
       const box=document.createElement('details');
-      const pageFile=resourcePreview&&['resources','recruitment'].includes(page)?'biobank-demo.html':'biobank.html';
+      const pageFile=previewData&&['resources','recruitment','application','fees','forms'].includes(page)?'biobank-demo.html':'biobank.html';
       box.innerHTML=`<summary>${e(title)}</summary>${page?`<p><a href="${pageFile}?page=${encodeURIComponent(page)}" target="_blank" rel="noopener">查看對應子頁 ↗</a></p>`:''}`;
       parent.append(box);return box;
     }
@@ -114,7 +114,7 @@
     heading(about,'單位介紹與成立宗旨子頁');
     moveField(about,'full_description','單位完整介紹');
     moveField(cardPanels.get('resources'),'list_research_fields','生物檢體與生物資料資源子頁的研究領域');
-    const detailBase={...resourcePreview,...unit.biobank_resource_details};
+    const detailBase={...previewData?.resourceDetails,...unit.biobank_resource_details};
     const resourceDetails={...unit.biobank_resource_details};
     function action(parent,label,handler){
       const button=document.createElement('button');
@@ -162,6 +162,55 @@
       updates.push(()=>{
         model.published=checkbox.checked;
         if(JSON.stringify(model)!==JSON.stringify(initial))resourceDetails[page]={...model,intro:model.intro.trim()||navigation.find(g=>g.id==='resources').pages.find(([id])=>id===page)[2]};
+      });
+    }
+    const researchDetails={...unit.biobank_research_details};
+    const researchSchema=navigation.find(group=>group.id==='researchers').researchEditor;
+    for(const [page,fields] of Object.entries(researchSchema)){
+      const initial=unit.biobank_research_details?.[page]||previewData?.researchDetails?.[page]||{
+        published:false,...Object.fromEntries(fields.map(([key,,kind])=>[key,['text','url'].includes(kind)?'':[]]))
+      };
+      const model=structuredClone(initial);
+      const panel=block(cardPanels.get(page),'內頁內容與發布');
+      const publish=document.createElement('label');publish.textContent='在正式頁顯示這組內容';
+      const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=model.published;
+      publish.prepend(checkbox);panel.append(publish);
+      panel.insertAdjacentHTML('beforeend','<p>可先儲存草稿。勾選公開後，這份內容會成為該內頁的主要內容。</p>');
+      for(const [key,label,kind,columns,numberAt] of fields){
+        if(['text','url','list'].includes(kind)){
+          const input=text(panel,label+(kind==='list'?'（每行一項）':''),model,key,kind!=='url',kind==='url'?'url':'text');
+          if(kind==='url')input.pattern='https://.+';
+          input.maxLength=kind==='url'?2048:kind==='text'?3000:12000;
+          continue;
+        }
+        const field=block(panel,label);
+        if(kind==='docs'){
+          field.insertAdjacentHTML('beforeend','<p>公開頁只顯示可下載的已發布文件。<a href="#documents">前往單位文件與表單</a></p>');
+          for(const doc of documents){
+            const label=document.createElement('label');label.textContent=doc.title+(doc.status==='published'?'':'（未發布）');
+            const select=document.createElement('input');select.type='checkbox';select.checked=model[key].includes(doc.id);label.prepend(select);field.append(label);
+            select.onchange=()=>{model[key]=select.checked?[...model[key],doc.id]:model[key].filter(id=>id!==doc.id);};
+          }
+          continue;
+        }
+        const list=document.createElement('div');field.append(list);
+        const numeric=index=>numberAt!==undefined&&index>=numberAt;
+        function append(row){
+          const entry=document.createElement('fieldset');entry.className='biobank-research-row';list.append(entry);
+          const inputs=columns.map((column,index)=>{
+            const input=text(entry,column,row,index,false,numeric(index)?'number':'text');input.required=true;
+            if(numeric(index)){input.min=0;input.max=999999999;input.step=1;}else input.maxLength=2000;
+            return input;
+          });
+          action(entry,'移除此列',()=>{model[key].splice(model[key].indexOf(row),1);entry.remove();field.lastElementChild.focus();});
+          return inputs[0];
+        }
+        model[key].forEach(append);
+        action(field,'新增一列',()=>{const row=columns.map((_,index)=>numeric(index)?0:'');model[key].push(row);append(row).focus();});
+      }
+      updates.push(()=>{
+        model.published=checkbox.checked;
+        if(JSON.stringify(model)!==JSON.stringify(initial))researchDetails[page]=model;
       });
     }
     const contact=cardPanels.get('contact');
@@ -233,7 +282,8 @@
       for(const [key,content,baseline] of [
         ['biobank_home_copy',homeCopy,unit.biobank_home_copy||{}],
         ['biobank_home_statistics',statistics,unit.biobank_home_statistics],
-        ['biobank_resource_details',resourceDetails,unit.biobank_resource_details||{}]
+        ['biobank_resource_details',resourceDetails,unit.biobank_resource_details||{}],
+        ['biobank_research_details',researchDetails,unit.biobank_research_details||{}]
       ]){
         if(JSON.stringify(content)===JSON.stringify(baseline))continue;
         if(JSON.stringify(value[key])!==JSON.stringify(unit[key]))throw Error('請分開儲存進階 JSON 與首頁欄位，以免覆蓋變更。');
