@@ -182,23 +182,30 @@ def validate_biobank_resource_details(value):
 
 def validate_biobank_research_details(value, source):
     groups = json.loads((source / 'biobank-navigation.json').read_text(encoding='utf-8-sig'))
-    schema = next(group['researchEditor'] for group in groups if group['id'] == 'researchers')
+    schema = {page: fields for group in groups for page, fields in group.get('researchEditor', {}).items()}
 
     def nonempty(text, limit=2000):
         return isinstance(text, str) and 0 < len(text.strip()) <= limit
 
-    def valid(item, kind, columns=(), number_at=None):
+    def valid(key, item, kind, columns=(), number_at=None):
         if kind == 'text':
             return isinstance(item, str) and len(item) <= 3000
         if kind == 'url':
             return isinstance(item, str) and (item == '' or (len(item) <= 2048 and item.startswith('https://')))
+        limit = 100 if key in {'specimenShare', 'dataShare'} else 999_999_999
+        if kind == 'count':
+            return item is None or type(item) is int and 0 <= item <= limit
         if not isinstance(item, list) or len(item) > 60:
             return False
         if kind in {'list', 'docs'}:
             return all(nonempty(entry, 120 if kind == 'docs' else 2000) for entry in item)
+        def cell_ok(index, cell):
+            numeric = index in number_at if isinstance(number_at, list) else number_at is not None and index >= number_at
+            if numeric:
+                return type(cell) is int and 0 <= cell <= limit
+            return nonempty(cell) or (key == 'publications' and index >= 3 and cell == '')
         return all(isinstance(row, list) and len(row) == len(columns) and all(
-            type(cell) is int and 0 <= cell <= 999_999_999 if number_at is not None and i >= number_at
-            else nonempty(cell) for i, cell in enumerate(row)
+            cell_ok(index, cell) for index, cell in enumerate(row)
         ) for row in item)
 
     if isinstance(value, dict) and not value.keys() - schema.keys():
@@ -206,7 +213,7 @@ def validate_biobank_research_details(value, source):
             fields = schema[page]
             if not isinstance(detail, dict) or detail.keys() != {'published', *(f[0] for f in fields)}:
                 break
-            if type(detail['published']) is not bool or not all(valid(detail[key], kind, *extra) for key, _, kind, *extra in fields):
+            if type(detail['published']) is not bool or not all(valid(key, detail[key], kind, *extra) for key, _, kind, *extra in fields):
                 break
         else:
             return

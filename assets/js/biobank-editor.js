@@ -36,7 +36,7 @@
     const statistics=structuredClone(unit.biobank_home_statistics);
     function block(parent,title,page){
       const box=document.createElement('details');
-      const pageFile=previewData&&['resources','recruitment','application','fees','forms'].includes(page)?'biobank-demo.html':'biobank.html';
+      const pageFile=previewData?'biobank-demo.html':'biobank.html';
       box.innerHTML=`<summary>${e(title)}</summary>${page?`<p><a href="${pageFile}?page=${encodeURIComponent(page)}" target="_blank" rel="noopener">查看對應子頁 ↗</a></p>`:''}`;
       parent.append(box);return box;
     }
@@ -165,10 +165,17 @@
       });
     }
     const researchDetails={...unit.biobank_research_details};
-    const researchSchema=navigation.find(group=>group.id==='researchers').researchEditor;
+    const researchSchema=Object.assign({},...navigation.map(group=>group.researchEditor||{}));
+    const lawSection=sections.find(item=>item.id==='biobank-laws'&&(!item.visibility||['public','both'].includes(item.visibility))&&(!item.status||item.status==='published'));
+    const existingLinks=(lawSection?.links||[]).filter(link=>(!link.visibility||['public','both'].includes(link.visibility))&&(!link.status||link.status==='published'));
+    const guidelines=link=>/資訊安全規範|研究用人體檢體/.test(link.label);
+    const privacy=link=>/^(人體研究法|個人資料保護法)/.test(link.label);
+    const asPairs=predicate=>existingLinks.filter(predicate).map(link=>[link.label,link.href]);
+    const lawDefaults={published:false,intro:lawSection?.intro||'',note:'',biobankLaws:asPairs(link=>!guidelines(link)&&!privacy(link)),
+      privacyLaws:asPairs(privacy),guidelines:asPairs(guidelines),guidelineDocs:[]};
     for(const [page,fields] of Object.entries(researchSchema)){
-      const initial=unit.biobank_research_details?.[page]||previewData?.researchDetails?.[page]||{
-        published:false,...Object.fromEntries(fields.map(([key,,kind])=>[key,['text','url'].includes(kind)?'':[]]))
+      const initial=unit.biobank_research_details?.[page]||previewData?.researchDetails?.[page]||(page==='laws'?lawDefaults:null)||{
+        published:false,...Object.fromEntries(fields.map(([key,,kind])=>[key,['text','url'].includes(kind)?'':kind==='count'?null:[]]))
       };
       const model=structuredClone(initial);
       const panel=block(cardPanels.get(page),'內頁內容與發布');
@@ -177,6 +184,11 @@
       publish.prepend(checkbox);panel.append(publish);
       panel.insertAdjacentHTML('beforeend','<p>可先儲存草稿。勾選公開後，這份內容會成為該內頁的主要內容。</p>');
       for(const [key,label,kind,columns,numberAt] of fields){
+        if(kind==='count'){
+          const input=text(panel,label,model,key,false,'number');input.min=0;input.max=999999999;input.step=1;
+          updates.push(()=>{if(input.value==='')model[key]=null;});
+          continue;
+        }
         if(['text','url','list'].includes(kind)){
           const input=text(panel,label+(kind==='list'?'（每行一項）':''),model,key,kind!=='url',kind==='url'?'url':'text');
           if(kind==='url')input.pattern='https://.+';
@@ -194,12 +206,12 @@
           continue;
         }
         const list=document.createElement('div');field.append(list);
-        const numeric=index=>numberAt!==undefined&&index>=numberAt;
+        const numeric=index=>Array.isArray(numberAt)?numberAt.includes(index):numberAt!==undefined&&index>=numberAt;
         function append(row){
           const entry=document.createElement('fieldset');entry.className='biobank-research-row';list.append(entry);
           const inputs=columns.map((column,index)=>{
-            const input=text(entry,column,row,index,false,numeric(index)?'number':'text');input.required=true;
-            if(numeric(index)){input.min=0;input.max=999999999;input.step=1;}else input.maxLength=2000;
+            const input=text(entry,column,row,index,false,numeric(index)?'number':'text');input.required=key!=='publications'||index<3;
+            if(numeric(index)){input.min=0;input.max=['specimenShare','dataShare'].includes(key)?100:999999999;input.step=1;}else input.maxLength=2000;
             return input;
           });
           action(entry,'移除此列',()=>{model[key].splice(model[key].indexOf(row),1);entry.remove();field.lastElementChild.focus();});

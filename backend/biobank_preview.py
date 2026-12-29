@@ -73,6 +73,7 @@ def preview_content(source, unit):
     }
     docs = model['forms']
     fee = model['fees']
+    use = model['utilization']
     model['researchDetails'] = {
         'application': {
             **model['researchCopy']['application'], 'published': False, 'eligibility': model['eligibility'],
@@ -89,6 +90,26 @@ def preview_content(source, unit):
             'data': fee['data'], 'notes': fee['notes'], 'payment': [['銀行匯款', '請向本庫確認繳費資訊。'], ['現金繳納', fee['cash']]],
             'feeDocs': [],
         },
+        'consent': {
+            **model['remainingCopy']['consent'], 'published': False, 'participate': model['participate'],
+            'process': model['withdrawal'], 'exceptions': model['exceptions'], 'consentDocs': ['biobank-consent'],
+        },
+        'utilization': {
+            'published': False, 'specimenCases': use['specimenCases'], 'specimenShare': use['specimenShare'],
+            'dataCases': use['dataCases'], 'dataShare': use['dataShare'],
+        },
+        'projects': {
+            'published': False, 'annual': [[str(year), *counts] for year, *counts in use['annual']],
+            'records': [[str(row['year']), row['type'], row['title']] for row in model['projectRecords']],
+            'publications': [[str(row['year']), row['title'], row['journal'], row.get('project', ''), row.get('investigator', ''), row.get('url', '')]
+                             for row in model['publications']],
+        },
+        'benefits': {
+            **model['remainingCopy']['benefits'], 'published': False,
+            'records': [[str(row['year']), row['reference'], row['received'], row['organization'], row['donated'], row['completed']]
+                        for row in model['benefits']], 'benefitDocs': ['biobank-benefit-sharing'],
+        },
+        'contact': {**model['remainingCopy']['contact'], 'published': False},
         **unit.get('biobank_research_details', {}),
     }
     return model

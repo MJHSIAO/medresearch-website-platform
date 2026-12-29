@@ -132,6 +132,22 @@ details[open] > summary.bb-nav-label::after { transform: translateY(.1rem) rotat
 .bb-review-period > div { display: flex; justify-content: space-between; gap: .6rem; padding-block: .45rem; border-top: 1px solid var(--bb-line); }
 .bb-review-period dd { margin: 0; color: var(--bb-green); text-align: end; }
 .bb-research-sheet .bb-table-scroll:has(th:nth-child(5)) table { min-width: 40rem; }
+.bb-remaining-sheet .bb-contact { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.bb-remaining-sheet .bb-contact .bb-home-icon { display:flex; width:fit-content; margin-block:.1rem .45rem; }
+.bb-remaining-sheet .bb-faq summary { list-style:none; }
+.bb-remaining-sheet .bb-faq summary::-webkit-details-marker { display:none; }
+.bb-remaining-sheet .bb-faq summary::before { content:'Q. '; color:var(--bb-green); }
+.bb-remaining-sheet .bb-faq summary::after { content:'+'; float:inline-end; color:var(--bb-green); margin-inline-start:.5rem; }
+.bb-remaining-sheet .bb-faq details[open] > summary::after { content:'−'; }
+.bb-project-year { margin-block:.55rem; }
+.bb-project-year summary span { float:inline-end; font-size:.9rem; }
+.bb-news-query { grid-column:1/-1; }
+.bb-news-query input { width:100%; min-height:44px; padding:.45rem .6rem; border:1px solid var(--bb-line); border-radius:.4rem; }
+.bb-news-head { display:grid; grid-template-columns:minmax(6rem,auto) minmax(5rem,auto) minmax(0,1fr); gap:.3rem .75rem; background:var(--bb-tint); border-radius:.4rem; color:var(--bb-dark); padding:.45rem .2rem; }
+.bb-news-pages { display:flex; justify-content:center; align-items:center; gap:.55rem; margin-block:.7rem; }
+.bb-news-pages[hidden] { display:none; }
+.bb-news-pages button { min-height:44px; padding:.3rem .65rem; border:1px solid var(--bb-line); border-radius:.4rem; background:var(--bb-tint); color:var(--bb-dark); }
+.bb-news-pages button:disabled { opacity:.55; }
 .bb-about-related { padding-block: .9rem; }
 .bb-about-related > div { border: 1px solid var(--bb-line); border-radius: .55rem; padding: .6rem .8rem .2rem; }
 .bb-about-related span { display: block; color: #496259; font-size: .86rem; }
@@ -245,6 +261,8 @@ details[open] > summary.bb-nav-label::after { transform: translateY(.1rem) rotat
   .bb-chart-branches > div { grid-template-columns: minmax(0,1fr); }
 }
 @media (max-width: 29rem) {
+  .bb-remaining-sheet .bb-contact { grid-template-columns:minmax(0,1fr); }
+  .bb-news-head { display:none; }
   .bb-cards, .bb-links { grid-template-columns: minmax(0, 1fr); }
   .bb-news li { grid-template-columns: auto minmax(0, 1fr); gap: .15rem .6rem; }
   .bb-news li > a { grid-column: 1 / -1; }

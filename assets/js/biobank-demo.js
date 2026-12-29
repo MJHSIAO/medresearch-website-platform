@@ -104,7 +104,7 @@
   const benefitMetrics = m => [['累計收取商業運用回饋金', m.benefits.reduce((total, record) => total + record.received, 0), '元'],
     ['累計已捐贈金額', m.benefits.reduce((total, record) => total + record.donated, 0), '元']];
 
-  function contactInfo(contact, full = false, showIcons = false) {
+  function contactInfo(contact, full = false, showIcons = false, hours) {
     const [line, inlineExtension] = contact.phone.split(/\s*(?:ext\.?|分機|#)\s*/i);
     const phone = line.replace(/\D/g, '');
     const extension = (inlineExtension || contact.extension).match(/\d+/)?.[0] || '';
@@ -113,7 +113,8 @@
       ? `<a href="mailto:${e(contact.email)}">${e(contact.email)}</a>` : e(contact.email);
     return `<dl class="bb-contact"><div><dt>${showIcons ? homeIcon('phone') : ''}聯絡電話</dt><dd>${telephone}</dd></div>
       <div><dt>${showIcons ? homeIcon('mail') : ''}電子郵件</dt><dd>${email}</dd></div>
-      <div><dt>${showIcons ? homeIcon('pin') : ''}${full ? '聯絡地址' : '聯絡位置'}</dt><dd>${e(full ? contact.address : contact.location)}</dd></div></dl>`;
+      <div><dt>${showIcons ? homeIcon('pin') : ''}${full ? '聯絡地址' : '聯絡位置'}</dt><dd>${e(full ? contact.address : contact.location)}</dd></div>
+      ${hours!==undefined?`<div><dt>${homeIcon('clipboard')}服務時間</dt><dd>${e(hours||'請洽本庫確認。')}</dd></div>`:''}</dl>`;
   }
 
   function newsList(items) {
@@ -128,7 +129,7 @@
       `<div>${homeIcon(homeIcons[id][index])}<strong>${e(title)}</strong><p>${e(description)}</p></div>`).join('')}</div>`;
     const recruitment = preview ? m.recruitment.map(row => [row.label,row.total,'人次']) : recruitmentMetrics(m.stats);
     const utilization = preview ? useMetrics(m).slice(1) : utilizationMetrics(m.stats);
-    const faqs = preview ? m.faq : publishedFaq(unit);
+    const faqs = preview ? unit.biobank_faq ?? m.faq : publishedFaq(unit);
     return {
       about: {intro:m.intro, body:`<div class="bb-home-purpose">${homeIcon('shield')}<strong>成立宗旨</strong>${publishedText(m.purpose)}</div>`},
       organization: {body:tiles('organization')},
@@ -460,17 +461,15 @@
       + '<section class="bb-about-section" id="unit-documents"><div id="bb-documents"></div></section>';
   }
 
-  function consent(m, documents) {
-    const consentDoc = documents.find(doc => doc.id === 'biobank-consent');
-    return section('如何參與', '<p>參與採自願原則。充分了解同意書後，您可自主決定是否參與。</p>' + steps(m.participate)
-      + (consentDoc ? itemLink('api/documents/' + encodeURIComponent(consentDoc.id) + '/download', '下載現有參與者同意書 PDF') : ''))
-      + section('退出或變更同意使用範圍', '<p>您有權隨時提出退出或變更申請，本庫不得拒絕。</p>' +
-        cards([['退出人體生物資料庫','撤回同意後，本庫依相關規定辦理銷毀。'],['變更同意使用範圍','依變更後的使用範圍重新簽署同意書。']]))
-      + section('申請流程', steps(m.withdrawal))
-      + section('生物檢體及生物資料之處理', '<p>申請涉及銷毀時，本庫自受理日起 7 個工作天內完成應銷毀之生物檢體及生物資料銷毀作業。已提供第三人者，本庫依規定通知第三人辦理銷毀。</p><h3>依法得保留之情形</h3>' + steps(m.exceptions))
-      + section('申請表單', formCard(['參與者退出或變更同意使用範圍申請單','P16111-01-003-01｜2026.11.23 版'], documents, '正式申請單待提供')
-        + '<p>未成年或受監護、輔助宣告之參與者，請依正式申請單所載規定辦理簽署。</p>')
-      + section('申請寄送及聯絡資訊', contactInfo(m.contact, true));
+  function consent(model, documents, contact) {
+    return aboutSection('如何參與','How to participate',publishedText(model.participationIntro) + steps(model.participate))
+      + aboutSection('退出或變更同意使用範圍','Withdrawal & consent changes',publishedText(model.changesIntro) + iconCards(model.changes,['shield','clipboard']))
+      + aboutSection('申請流程','Application process',researchFlow(model.process))
+      + aboutSection('生物檢體及生物資料之處理','Specimen & data disposal',
+        (model.disposalPeriod ? metrics([['處理期限',model.disposalPeriod]]) : '') + publishedText(model.disposal)
+        + (model.exceptions.length ? '<h3>依法得保留之情形</h3>' + steps(model.exceptions) : ''))
+      + aboutSection('申請表單下載','Application form',researchDocuments(model.consentDocs,documents) + publishedText(model.formNote))
+      + aboutSection('申請寄送及聯絡資訊','Contact information',contactInfo(contact,true,true));
   }
 
   function annualChart(use) {
@@ -484,7 +483,7 @@
           <div class="bb-chart-stack"><div class="bb-chart-parts" style="--share:${total(row)/max*100}%">
           <span class="bb-chart-count">${total(row)}</span>${row.slice(1).map((count,index) =>
             count ? `<span class="bb-chart-segment bb-series-${index}" style="flex:${count}"></span>` : '').join('')}
-          </div></div><span>${row[0]}</span></div>`).join('')}</div>
+          </div></div><span>${e(row[0])}</span></div>`).join('')}</div>
       </div>
       <ul class="bb-chart-legend">${series.map((label,index)=>`<li><span class="bb-series-${index}" aria-hidden="true"></span>${e(label)}</li>`).join('')}</ul>
       <details class="bb-disclosure"><summary>查看年度圖表數值</summary>
@@ -492,51 +491,73 @@
       </details></figure>`;
   }
 
-  function utilization(m) {
-    const use = m.utilization;
-    return metrics(useMetrics(m)) + date(m.statisticsDate)
-      + section('出庫案件統計', metrics(use.applications.map(row => [...row,'件'])) + annualChart(use)
-        + note('年度分類依簡報第 38 頁圖示呈現，與研究計畫清單的統計範圍待院方確認。'))
-      + section('生物檢體運用情形', metrics([['累計出庫例數',use.specimenCases,'例'],['累計出庫數量',use.specimens,'管']]) + bars(use.specimenShare,'%',100))
-      + section('生物資料運用情形', metrics([['累計出庫例數',use.dataCases,'例'],['累計出庫數量',use.data,'筆']]) + bars(use.dataShare,'%',100));
+  function utilization(model, unit) {
+    const summary=unit.biobank_home_statistics;
+    const totals=summary?.utilization || [];
+    const tile=(cases,total)=>metricsIfPresent([...(cases==null?[]:[['累計出庫例數',cases,'例']]),...(total?[['累計出庫數量',...total.slice(1)]]:[])]);
+    return aboutSection('生物檢體運用情形','Biospecimen utilization',tile(model.specimenCases,totals[0])
+      + '<h3>生物檢體運用分布</h3>' + bars(model.specimenShare,'%',100))
+      + aboutSection('生物資料運用情形','Biological data utilization',tile(model.dataCases,totals[1])
+        + '<h3>生物資料運用分布</h3>' + bars(model.dataShare,'%',100) + statisticsDate(summary?.as_of));
   }
 
-  function projects(m, old) {
-    const research = old('research');
-    const total = m.projects.reduce((count, [,value]) => count + value, 0);
-    return section('歷年審查通過研究計畫', `<button class="bb-secondary" type="button" id="bb-expand-years" aria-expanded="false">展開全部年度</button>
-      <div class="bb-faq">${m.projects.map(([year, count], index) => `<details class="bb-project-year"${index === 0 ? ' open' : ''}>
-      <summary>${year} 年 <span>附件列 ${count} 件</span></summary>
-      ${m.projectRecords.some(record=>record.year===year) ? `<ul>${m.projectRecords.filter(record=>record.year===year)
-        .map(record=>`<li>${e(record.type)} · ${e(record.title)}</li>`).join('')}</ul>` : '<p>正式計畫名稱與申請類型待院方提供。</p>'}</details>`).join('')}</div>`
-      + note(`附件年度件數合計 ${total} 件，與運用統計累計 ${sum(m.utilization.applications)} 件不同，待院方確認。`), 'projects')
-      + section('研究成果', `<div class="bb-publications">${m.publications.map(record => `<article class="bb-card">
-        <p class="bb-date">${record.year} 年</p><h3 lang="en">${e(record.title)}</h3><p lang="en">${e(record.journal)}</p>
-        <p>研究計畫　${e(record.project)}</p>${record.investigator ? `<p>計畫主持人　${e(record.investigator)}</p>` : ''}
-        ${record.url ? sourceLink('閱讀期刊論文',record.url) : ''}</article>`).join('')}</div>`
-        + (research?.figures?.[0] ? '<p>' + sourceLink('查看現行網站八篇論文原圖', research.figures[0].src) + '</p>' : '')
-        + note('先以附件與現行網站提供的三筆書目展示卡片，完整清單待院方維護。'), 'publications');
+  function projects(model) {
+    const years=rows=>[...new Set(rows.map(([year])=>year))].sort((a,b)=>b.localeCompare(a,'zh-TW',{numeric:true}));
+    const annual=[...model.annual].sort(([a],[b])=>a.localeCompare(b,'zh-TW',{numeric:true}));
+    const applications=['院內申請案','院外申請案','整合平台申請案'].map((label,i)=>[label,annual.reduce((total,row)=>total+row[i+1],0)]);
+    const records=years([...model.records,...annual.filter(row=>row.slice(1).some(Boolean))]).map((year,index)=>{
+      const rows=model.records.filter(row=>row[0]===year).map(row=>row.slice(1));
+      const stats=annual.find(row=>row[0]===year);
+      const count=rows.length ? `${fmt(rows.length)} 筆計畫` : `出庫 ${fmt(stats.slice(1).reduce((total,count)=>total+count,0))} 件`;
+      return `<details class="bb-project-year bb-disclosure"${index===0?' open':''}><summary>${e(year)} 年 <span>${count}</span></summary>
+        ${rows.length?table(year+' 年研究計畫',['申請類型','研究計畫名稱'],rows):'<p>這一年度尚無可公開的計畫明細。</p>'}</details>`;
+    }).join('');
+    const publications=years(model.publications).map(year=>`<h3>${e(year)} 年</h3><div class="bb-publications">
+      ${model.publications.filter(row=>row[0]===year).map(([,title,journal,project,investigator,url])=>`<article class="bb-card"><h4>${e(title)}</h4>
+        <p><cite>${e(journal)}</cite></p>${project?publishedText('研究計畫　'+project):''}${investigator?publishedText('計畫主持人　'+investigator):''}
+        ${official(url)?sourceLink('閱讀期刊論文',url):''}</article>`).join('')}</div>`).join('');
+    return aboutSection('歷年出庫案件統計','Approved applications',annual.length ? metrics(applications.map(row=>[...row,'件']))
+        + annualChart({applications,annual}) + publishedText('累計審查通過案件 '+fmt(sum(applications))+' 件') : '<p>目前無統計資料。</p>')
+      + aboutSection('歷年審查通過研究計畫','Research projects',records
+        ? `<button class="bb-secondary" type="button" id="bb-expand-years" aria-expanded="false">展開全部年度</button>${records}` : '<p>目前無公開計畫。</p>','projects')
+      + aboutSection('研究成果','Publications',publications || '<p>目前無公開研究成果。</p>','publications');
   }
 
-  function benefits(m, old) {
-    const law = old('laws')?.links?.find(link => link.label.includes('商業運用利益回饋'));
-    return metrics(benefitMetrics(m))
-      + section('商業運用利益回饋原則', '<p>依人體生物資料庫商業運用利益回饋辦法及相關規定辦理。</p>' + (law ? '<p>' + sourceLink(law.label,law.href) + '</p>' : ''))
-      + section('歷年商業運用利益回饋紀錄',table('利益回饋及捐贈紀錄',['入帳年度','出庫案號','回饋金','捐贈團體','捐贈金額','完成日期'],
-        m.benefits.map(r => [r.year,r.reference,fmt(r.received)+' 元',r.organization,fmt(r.donated)+' 元',r.completed])));
+  function benefits(model, documents, old) {
+    const law=old('laws')?.links?.find(link=>publicBlock(link)&&link.label.includes('商業運用利益回饋'));
+    return aboutSection('商業運用利益回饋原則','Benefit sharing principles',publishedText(model.principles))
+      + aboutSection('歷年商業運用利益回饋情形','Benefit sharing records',model.records.length
+        ? table('利益回饋及捐贈紀錄',['入帳年度','出庫案號','回饋金','捐贈團體','捐贈金額','完成日期'],
+          model.records.map(([year,ref,received,org,donated,completed])=>[year,ref,fmt(received)+' 元',org,fmt(donated)+' 元',completed])) : '<p>目前無公開紀錄。</p>')
+      + aboutSection('相關法規','Related regulations',lawCards(model.regulations.length?model.regulations:law?[[law.label,law.href]]:[],'scales')
+        + (model.benefitDocs.length?researchDocuments(model.benefitDocs,documents):''));
   }
 
-  function laws(old) {
+  const lawCards = (rows,symbol) => rows.length ? `<div class="bb-about-cards">${rows.map(([label,href])=>
+    `<article class="bb-card">${homeIcon(symbol)}<h3>${e(label)}</h3>${sourceLink(localAsset(href)?'文件下載':'法規原文',href)}</article>`).join('')}</div>` : '';
+
+  function laws(old, model, documents=[]) {
     const links = (old('laws')?.links || []).filter(publicBlock);
     const divisions = [
-      ['人體生物資料庫相關法規',link => link.label.startsWith('人體生物資料庫') && !link.label.includes('資訊安全規範')],
-      ['人體研究及個人資料保護',link => /^(人體研究法|個人資料保護法)/.test(link.label)],
-      ['相關規範及指引',link => /資訊安全規範|研究用人體檢體/.test(link.label)]
+      ['人體生物資料庫相關法規','Biobank regulations','biobankLaws','scales',link => link.label.startsWith('人體生物資料庫') && !link.label.includes('資訊安全規範')],
+      ['人體研究及個人資料保護','Research & privacy','privacyLaws','shield',link => /^(人體研究法|個人資料保護法)/.test(link.label)],
+      ['相關規範及指引','Guidelines','guidelines','news',link => /資訊安全規範|研究用人體檢體/.test(link.label)]
     ];
-    const other=links.filter(link=>!divisions.some(([,match])=>match(link)));
-    if(other.length)divisions.push(['其他相關法規',link=>other.includes(link)]);
-    return divisions.map(([label, match]) => section(label, `<ul class="bb-links">${links.filter(match).map(link => '<li>' + sourceLink(link.label,link.href) + '</li>').join('')}</ul>`)).join('')
-      + note('法規如有修訂，以主管機關及全國法規資料庫最新公告為準。');
+    const other=links.filter(link=>!divisions.some(([, , , ,match])=>match(link)));
+    if(!model&&other.length)divisions.push(['其他相關法規','Other regulations','','book',link=>other.includes(link)]);
+    return divisions.map(([title,english,key,symbol,match])=>aboutSection(title,english,
+      lawCards(model?.[key] ?? links.filter(match).map(({label,href})=>[label,href]),symbol)
+      + (key==='guidelines'&&model?.guidelineDocs.length?researchDocuments(model.guidelineDocs,documents):''))).join('')
+      + `<div class="bb-about-section">${note(model?.note||'法規如有修訂，以主管機關及全國法規資料庫最新公告為準。')}</div>`;
+  }
+
+  function contactDetail(contact, model) {
+    const inquiry=(title,key,symbol,target,link)=>`<article class="bb-card">${homeIcon(symbol)}<h3>${title}</h3>
+      ${publishedText(model?.[key])}${readMore(target,link)}</article>`;
+    return aboutSection('亞東紀念醫院人體生物資料庫','Far Eastern Memorial Hospital Biobank',contactInfo(contact,true,true,model?.hours||''))
+      + aboutSection('服務諮詢','Service inquiries',`<div class="bb-about-cards">
+        ${inquiry('研究人員','researchers','microscope','application','前往研究人員專區')}
+        ${inquiry('參與者及一般民眾','participants','people','consent','前往參與者專區')}</div>`);
   }
 
   function newsPage() {
@@ -544,14 +565,18 @@
       <label>公告年度<select name="year"><option value="">全部年度</option></select></label>
       <label>公告類別<select name="category"><option value="">全部類別</option></select></label>
       <label>公告範圍<select name="archive"><option value="published">最新公告</option><option value="expired">歷史公告</option></select></label>
-      </form><p id="bb-news-count" role="status"></p><div id="bb-news-results"></div>
+      <label class="bb-news-query">公告關鍵字<input name="keyword" type="search" placeholder="輸入公告關鍵字"></label>
+      </form><p id="bb-news-count" role="status"></p><div class="bb-news-head" aria-hidden="true"><span>公告日期</span><span>公告類別</span><span>公告標題</span></div><div id="bb-news-results"></div>
+      <nav class="bb-news-pages" id="bb-news-pages" aria-label="公告分頁"><button type="button" data-page="-1">上一頁</button><span></span><button type="button" data-page="1">下一頁</button></nav>
       <p class="bb-legacy">${itemLink('news.html?unit=biobank&status=expired', '現行歷史公告列表')}</p>`;
   }
 
   function setupNews(news) {
     const form = document.querySelector('#bb-news-filter');
     if (!form) return;
-    const {year,category,archive} = form.elements;
+    const {year,category,archive,keyword} = form.elements;
+    const pagination=document.querySelector('#bb-news-pages');
+    let page=1;
     const options = (select, values) => {
       const previous = select.value;
       select.options.length = 1;
@@ -562,12 +587,24 @@
       const scoped = news.filter(item => item.status === archive.value);
       options(year, [...new Set(scoped.map(item => item.published_at.slice(0, 4)))]);
       options(category, [...new Set(scoped.map(item => item.category))].sort());
-      const filtered = scoped.filter(item => (!year.value || item.published_at.startsWith(year.value)) && (!category.value || item.category === category.value));
+      const term=keyword.value.trim().toLocaleLowerCase('zh-TW');
+      const filtered = scoped.filter(item => (!year.value || item.published_at.startsWith(year.value)) && (!category.value || item.category === category.value)
+        && (!term || `${item.title} ${item.summary || ''}`.toLocaleLowerCase('zh-TW').includes(term)));
+      const pageCount=Math.max(1,Math.ceil(filtered.length/5));
+      page=Math.min(pageCount,Math.max(page,1));
       document.querySelector('#bb-news-count').textContent = `共 ${filtered.length} 則公告`;
-      document.querySelector('#bb-news-results').innerHTML = newsList(filtered);
+      document.querySelector('#bb-news-results').innerHTML = newsList(filtered.slice((page-1)*5,page*5));
+      pagination.hidden=pageCount<=1;
+      pagination.querySelector('span').textContent=`第 ${page}／${pageCount} 頁`;
+      pagination.querySelector('[data-page="-1"]').disabled=page===1;
+      pagination.querySelector('[data-page="1"]').disabled=page===pageCount;
     };
-    if (query.get('status') === 'expired') archive.value = 'expired';
-    form.addEventListener('change', draw);
+    if (query.get('status') === 'expired' || (preview && !news.some(item=>item.status==='published'))) archive.value = 'expired';
+    const applyFilters=()=>{page=1;draw();};
+    form.addEventListener('change', applyFilters);
+    keyword.addEventListener('input',applyFilters);
+    form.addEventListener('submit',event=>event.preventDefault());
+    pagination.addEventListener('click',event=>{const button=event.target.closest('[data-page]');if(button){page+=Number(button.dataset.page);draw();}});
     draw();
   }
 
@@ -575,21 +612,35 @@
     const { group, title, description, english } = pages.get(page);
     const old = suffix => unit.special_sections?.find(item => item.id === 'biobank-' + suffix && publicBlock(item));
     const render = {
-      rights: () => section('四項核心權益','<p>本庫尊重參與者自主意願，依相關法規及倫理規範辦理生物檢體與生物資料的蒐集、保存、管理及研究運用。</p>' + cards(m.rights)),
-      consent: () => consent(m,documents),
-      faq: () => faq(m.faq),
-      utilization: () => utilization(m),
-      projects: () => projects(m,old),
-      benefits: () => benefits(m,old),
-      laws: () => publishedText(old('laws')?.intro) + laws(old),
-      news: newsPage,
-      contact: () => section('聯絡資訊',contactInfo(m.contact,true) + `<p>${e(m.contact.days)} 服務時段待院方確認。</p>`) +
-        section('服務諮詢',cards([['研究人員','資源查詢、研究運用申請、案件審查及出庫。'],['參與者及一般民眾','參與方式、權益及退出、變更同意使用範圍。']]) + readMore('application') + readMore('rights'))
+      rights: () => section('四項核心權益','<p>本庫尊重參與者自主意願，依相關法規及倫理規範辦理生物檢體與生物資料的蒐集、保存、管理及研究運用。</p>' + cards(m.rights))
     };
     const related = group.pages.filter(([id]) => id !== page).map(([id]) => id);
     if (page === 'resources') related.push('application','contact');
     if (page === 'application' || page === 'forms' || page === 'consent') related.push('contact');
     const breadcrumb = `<nav class="bb-breadcrumb" aria-label="麵包屑"><ol><li><a href="${route()}">本庫首頁</a></li><li><a href="${route()}#section-${group.id}">${e(group.title)}</a></li><li aria-current="page">${e(title)}</li></ol></nav>`;
+    const structured=(preview?m.researchDetails:unit.biobank_research_details)?.[page];
+    const contact={...unit.contact,phone:unit.contact?.phone||'',email:unit.contact?.email||'',extension:'',location:unit.contact?.address||''};
+    const remaining = {
+      consent:()=>structured?consent(structured,documents,contact):null,
+      faq:()=>aboutSection('問答','Questions & answers',faq(preview?unit.biobank_faq??m.faq:publishedFaq(unit))),
+      utilization:()=>structured?utilization(structured,unit):null,
+      projects:()=>structured?projects(structured):null,
+      benefits:()=>structured?benefits(structured,documents,old):null,
+      laws:()=>laws(old,structured,documents),
+      news:()=>`<div class="bb-about-section">${newsPage()}</div>`,
+      contact:()=>contactDetail(contact,structured)
+    };
+    if(Object.hasOwn(remaining,page)){
+      const body=remaining[page]();
+      const intro=structured?.intro||unit.biobank_home_copy?.[page]?.intro||description;
+      const demoLabel=preview&&((structured&&!structured.published)||(page==='faq'&&!unit.biobank_faq));
+      return `<div class="container bb-about-wrap"><article class="bb-about-sheet bb-resource-sheet bb-research-sheet bb-remaining-sheet"><header class="bb-about-header">${breadcrumb}
+        <p class="bb-entry-kicker" lang="en">${e(english)}</p><h1>${e(title)}</h1>${publishedText(intro)}
+        ${demoLabel?'<p class="bb-about-preview">本機示範內容，正式資料由管理員維護。</p>':''}</header>
+        ${body??`<div class="bb-about-section">${publicDetails(page,unit,old,documents)}</div>`}
+        ${related.length?`<nav class="bb-about-related" aria-label="相關頁面">${[...new Set(related)].map(id=>`<div>${readMore(id)}</div>`).join('')}</nav>`:''}
+        </article>${itemLink(route(),'返回本庫首頁')}</div>`;
+    }
     if (group.id === 'researchers') {
       const details = preview ? m.researchDetails : unit.biobank_research_details;
       const data = details?.[page];
